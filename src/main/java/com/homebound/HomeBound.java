@@ -19,7 +19,7 @@ public class HomeBound {
         // Client-only mod: on a dedicated server it loads but does nothing.
         if (FMLEnvironment.dist == Dist.CLIENT) {
             context.registerConfig(ModConfig.Type.CLIENT, HomeBoundConfig.SPEC);
-            ClientEvents.init();
+            ClientEvents.init(context.getModEventBus());
         }
         LOGGER.info("HomeBound loaded");
     }
