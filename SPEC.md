@@ -16,7 +16,9 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. Only the current dimension is shown. No cross-dimension routing or 8:1 scaling |
 | Pathfinding (Phase 3) | **Follow the player's breadcrumbs.** The client only has terrain for nearby chunks, so a block-level terrain route can't reach far pins. A* over the breadcrumb trail (ground the player has walked is walkable), with straight off-trail legs where the trail doesn't help; straight line if there's no trail. (Replaces the earlier "surface grid" plan) |
 | Route persistence | Routes are not saved; leaving the world ends them |
-| Host toggle FR-12 (Phase 4) | Client config file (global switch + per-world/server deny list), no server mod |
+| Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) of the pin; route ends with a toast |
+| Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
+| Host toggle FR-12 (Phase 4) | Client config file (`guidance.enabled` + `guidance.disabledWorlds`: world folder names / server addresses), no server mod. When off: Route greyed out with a note on the map card, no HUD, a toast after joining |
 | Map look | Simple grid: explored chunks light, unexplored dark (no terrain colors) |
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
 | Breadcrumb cap | 2000 per dimension, oldest dropped first (configurable) |
@@ -35,26 +37,26 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Done (Phase 3) |
 | FR-06 | Must | Map overlay (M): explored chunks, dark unexplored, trail, player + heading, pins | Done (Phase 2) |
 | FR-07 | Must | Same behavior in survival, hardcore, peaceful | Done (nothing depends on game mode) |
-| FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks | Phase 4 |
+| FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks | Done (Phase 4): rerouted on the same tick (≤ 50 ms) |
 | FR-09 | Should | Rename / recolor / delete custom pins; Origin and Home can't be deleted | Done (Phase 2) |
 | FR-10 | Must | Cancel route in one click, HUD clears within 1 s | Done (Phase 3): "Cancel Route" on the map card, clears on the next frame |
 | FR-11 | Must | Save every pin change immediately to nav_data.json; reload on join | Done (Phase 1) |
-| FR-12 | Could | Host config disables guidance, shows notice | Phase 4 |
-| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Route planning ~30 ms for 2000 breadcrumbs; HUD updates 20×/s. FPS impact not measured yet (Phase 4) |
+| FR-12 | Could | Host config disables guidance, shows notice | Done (Phase 4), see Decisions |
+| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Route planning ~30 ms for 2000 breadcrumbs; HUD updates 20×/s. FPS impact must be checked in game (F3, route on vs off) |
 | NFR-02 | Must | Local data only; no game/server changes; no cheats | Done |
 | NFR-03 | Must | 100% of pins reload after restart or crash | Done (atomic writes + `.bak`) |
 | NFR-04 | Should | Map opens on demand 100% of the time | Done |
 | NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Done: M, then click pin (1) → Route (2) → Start (3) |
 | NFR-06 | Could | ≤ 2 files to change per Minecraft version update | Partly: Minecraft code isolated in `platform/` |
-| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Phase 4 |
-| NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Phase 4 |
+| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Done (Phase 4): `PaletteContrastTest`; trail, route, footer, HUD and dialog colors adjusted to pass. The in-world route line can't be guaranteed (terrain varies) |
+| NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Done (Phase 4): `ScaleTest` with 200 pins, 2000 breadcrumbs, 40,000 explored chunks; slowest route well under 1 s; the map only draws visible chunks |
 
 ## Phases
 1. **Core, storage, tracking** — done.
 2. **Map overlay and pin management** — done.
 3. **Pathfinding and live HUD** — done (untested in game at time of writing): breadcrumb routes, route
    card with Route / Start / Cancel Route (WF-04), HUD (WF-05), in-world route line.
-4. **Rerouting, arrival, host config, contrast and scale checks.**
+4. **Rerouting, arrival, host config, contrast and scale checks** — done (untested in game at time of writing).
 
 ## Data file: `nav_data.json` (schema version 1)
 Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or

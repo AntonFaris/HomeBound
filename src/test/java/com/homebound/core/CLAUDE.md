@@ -12,5 +12,6 @@ results are in `build/test-results/test/*.xml`.
 - Close `NavDataStore` in try-with-resources so the IO thread finishes before assertions on files.
 - Prefer `getLast()`/`removeFirst()` over `peekLast()`/`pollFirst()` in assertions so the IDE doesn't flag
   possible nulls; avoid `throws Exception` on tests that don't throw.
-- Keep the suite fast (no sleeps, no real-time waits).
+- Keep the suite fast (no sleeps, no real-time waits). Timing checks (`ScaleTest`, the 2000-crumb router test)
+  use generous limits so a slow machine doesn't fail them.
 - A new behavior in `core/` gets a test here in the same change, and the count in `SPEC.md` is updated.

@@ -15,4 +15,4 @@ Route planning along the player's breadcrumbs (FR-04) and turning a route into H
 - The A* heuristic must never overestimate (straight-line distance). Every edge costs at least its
   distance, so the off-trail penalty must stay ≥ 1.
 - Routes are not saved; they live on `NavSession` until cancelled, the destination is deleted, or the
-  player leaves the world. Rerouting and arrival are Phase 4: add them here as plain logic with tests.
+  player leaves the world. Rerouting and arrival (FR-08) live in `NavSession.updateRoute`, using `Guidance.offRoute`.

@@ -22,14 +22,16 @@ com.homebound
 ├─ HomeBound            mod entry; client-only setup
 ├─ config/              Forge client config (homebound-client.toml)
 ├─ core/                PURE JAVA: no net.minecraft / net.minecraftforge imports, fully unit-tested
-│  ├─ NavSession        the one place pins are changed
+│  ├─ NavSession        the one place pins are changed (+ active route, reroute/arrival)
+│  ├─ GuidancePolicy    FR-12: is guidance allowed in this world
 │  ├─ model/            data classes
 │  ├─ storage/          nav_data.json read/write
 │  ├─ tracking/         breadcrumbs + explored chunks
 │  ├─ map/              map viewport math
-│  └─ route/            breadcrumb route planning + HUD guidance
+│  ├─ route/            breadcrumb route planning + HUD guidance
+│  └─ ui/               Palette (all UI colors) + Contrast (NFR-07)
 └─ platform/            everything that touches Minecraft/Forge (+ the in-world route line)
-   └─ ui/               screens (map, pin dialog) and the route HUD
+   └─ ui/               screens (map, pin dialog), the route HUD and toasts
 ```
 - **`core` must never import Minecraft or Forge.** If logic needs game data, the platform layer passes
   plain values (dimension id strings, doubles, ints) in. This is what keeps it testable (NFR-06).

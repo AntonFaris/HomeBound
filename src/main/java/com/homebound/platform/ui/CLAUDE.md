@@ -16,5 +16,6 @@ Minecraft `Screen`s: the map (`MapScreen`) and the pin dialog (`PinEditScreen`).
 - `MapScreen.init()` runs again when returning from the dialog or resizing; keep view state (center,
   zoom, search text, selection) in fields so it survives. Widgets are rebuilt each time.
 - `PinEditScreen` always returns to its parent `MapScreen` (Save, Cancel, Delete, Esc).
-- Colors are ARGB; text and markers must keep ≥ 4.5:1 contrast with their background (NFR-07, checked in Phase 4).
+- Colors are ARGB and come from `core/ui/Palette`; don't hard-code new ones here. Text and markers must keep ≥ 4.5:1
+  contrast (NFR-07): add any new color pair to `PaletteContrastTest`.
 - No unit tests here. Describe what the user should see when they test in game.

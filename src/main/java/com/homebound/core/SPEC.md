@@ -28,16 +28,23 @@ Every successful pin change calls `onPinsChanged` exactly once. Breadcrumb/explo
 ### Routes (FR-04, FR-05, FR-10). Kept in memory only, never saved.
 | Method | Behavior |
 |---|---|
-| `planRoute(pinId, dim, start)` | `TrailRouter` route over this dimension's breadcrumbs to the pin's block centre. Empty if the pin is missing or in another dimension. Does not start it |
-| `startRoute(route)` | Makes it the active route (replacing any other); returns its `RouteFollower` |
+| `planRoute(pinId, dim, start)` | `TrailRouter` route over this dimension's breadcrumbs to the pin's block centre. Empty if the pin is missing, in another dimension, or guidance is off. Does not start it |
+| `startRoute(route)` | Makes it the active route (replacing any other); returns its `RouteFollower`, or null (nothing started) while guidance is off |
+| `updateRoute(dim, player)` | Called every tick (FR-05, FR-08). Outside the route's dimension → `NONE`. Destination pin gone → route cleared, `NONE`. Within `ARRIVAL_RADIUS` 3 blocks (horizontal) of the pin → route cleared, `ARRIVED`. Otherwise refreshes the guidance; if the player is more than `OFF_ROUTE_DISTANCE` 10 blocks from the route, plans a new route from the player's position → `REROUTED` |
+| `guidanceAllowed()` / `setGuidanceAllowed(b)` | FR-12 switch (default on). Turning it off cancels the active route (returns true if one was ended) |
 | `cancelRoute()` | Clears the active route; true if one was active |
 | `activeRoute()` | The active `RouteFollower`, or null |
 
 Deleting the destination pin also clears the active route. Logging out drops it with the session.
 
 ## Constants
-`OVERWORLD = "minecraft:overworld"`, `WORLD_ORIGIN_NAME`, `HOME_RESPAWN_NAME`, `HOME_RESPAWN_RADIUS = 16`.
+`OVERWORLD = "minecraft:overworld"`, `WORLD_ORIGIN_NAME`, `HOME_RESPAWN_NAME`, `HOME_RESPAWN_RADIUS = 16`,
+`ARRIVAL_RADIUS = 3`, `OFF_ROUTE_DISTANCE = 10`.
+
+## `GuidancePolicy.isAllowed(enabled, disabledIn, worldKey)` (FR-12)
+False if `enabled` is false, or if `worldKey` equals an entry of `disabledIn` ignoring case and surrounding
+spaces (whole name only). The platform layer passes the config values and the world key in.
 
 ## Subfolders
 `model/` data classes · `storage/` nav_data.json · `tracking/` breadcrumbs and exploration · `map/` viewport math ·
-`route/` route planning and HUD guidance.
+`route/` route planning and HUD guidance · `ui/` colors and the contrast check.

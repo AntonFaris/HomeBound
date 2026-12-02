@@ -12,19 +12,22 @@ Doesn't pause the game. Shows only the **current dimension**.
 | Element | Look |
 |---|---|
 | Unexplored | Near-black `#16181B` |
-| Explored chunk | Light tan `#B8B29A` square |
-| Breadcrumb | 2×2 blue `#1E4F8C` dot |
-| Pin | Black-outlined square in the pin color; locked pins slightly larger; stale pins translucent; selected/hovered pins get a white border; the selected pin shows its name |
+| Explored chunk | Light tan `#B8B29A` square. Big maps (NFR-08): when fewer chunks fit on screen than are explored, only the visible grid is walked and each row's run of explored chunks is one rectangle |
+| Breadcrumb | 2×2 dark blue `#163A6B` dot |
+| Pin | Black-outlined square in the pin color; locked pins slightly larger; stale pins translucent; selected/hovered pins get a white border; the selected pin shows its name on a dark box |
 | Player | White arrow with black outline, rotated to the player's facing |
 
 - Toolbar (top right): `Pin Here`, `Recenter`, `-`, `+`.
-- Route on the map: the previewed route, or else the active route (if in this dimension), as a 2-px magenta line.
+- Route on the map: the previewed route, or else the active route (if in this dimension), as a 2-px pink
+  (`#FF4FA8`) line on a 4-px black edge.
+- All colors come from `core/ui/Palette` (contrast-checked, NFR-07).
 - Route card (bottom of the map, above the footer), WF-04:
 
 | State | Card text | Buttons |
 |---|---|---|
 | Previewing a route to the selected pin | "Name · N blocks · along your trail" or "… · straight line (no trail)" | `Start`, `Cancel` |
 | A pin is selected (not the destination) | "Name · N blocks away" | `Route`, `Edit Pin` |
+| A pin is selected, guidance is off (FR-12) | "Name · N blocks away · directions are off in this world" | `Route` (greyed out), `Edit Pin` |
 | The selected pin is the active destination | "Routing to Name · N blocks left" | `Cancel Route`, `Edit Pin` |
 | Nothing selected, a route is active | "Routing to Name · N blocks left" (or "(another dimension)") | `Cancel Route` |
 | Nothing selected, no route | hidden | — |
@@ -54,14 +57,19 @@ Doesn't pause the game. Shows only the **current dimension**.
 Search: case-insensitive "name contains", current dimension only.
 
 ## `RouteHud` (FR-05, WF-05)
-A Forge GUI overlay (`route_hud`), drawn when a route is active in the current dimension, the HUD isn't
-hidden (F1), and the destination pin still exists. Top centre, 190 × 34 px, translucent black, with a
+A Forge GUI overlay (`route_hud`), drawn when a route is active in the current dimension, guidance is
+allowed (FR-12), the HUD isn't hidden (F1), and the destination pin still exists. Top centre, 190 × 34 px, 85 % black, with a
 stripe in the destination pin's color:
-- **Arrow** (magenta, outlined) rotated to point at the guidance target relative to where the player looks.
+- **Arrow** (pink, black outline) rotated to point at the guidance target relative to where the player looks.
 - **Destination name** and **"N blocks"** remaining (top line).
 - **Next step** (second line): "Turn left/right in N blocks", "Turn left/right now" (< 3 blocks),
   "Continue straight" (no more turns), or "Straight line (no trail)" for fallback routes.
-Guidance is recomputed every client tick (20×/s).
+Guidance is recomputed every client tick (20×/s). Rerouting and arrival (FR-08) happen in `NavSession.updateRoute`;
+the HUD just shows the new route on the next frame and disappears on arrival.
+
+## `NoticeToast`
+A 160 × 32 toast (top right, vanilla toast slot) for 4 s: dark box, colored stripe on the left, white title,
+grey second line. `NoticeToast.show(title, detail, accent)`. Used for reroute, arrival and "Directions are off here".
 
 ## `PinEditScreen` (FR-03, FR-09, WF-03)
 A dialog over the dimmed map. Title "New Pin" or "Edit Pin".

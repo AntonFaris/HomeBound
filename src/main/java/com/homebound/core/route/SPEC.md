@@ -5,7 +5,8 @@
 - `Route(pinId, dimension, points, length, usesTrail)`: at least 2 points (start = player position when
   planned, end = centre of the pin's block). `length` = horizontal length of the polyline.
   `usesTrail = false` means the straight-line fallback.
-- `Guidance(remaining, target, turn, turnDistance)`: what the HUD shows. `turn` is `LEFT`, `RIGHT` or null.
+- `Guidance(remaining, target, turn, turnDistance, offRoute)`: what the HUD shows. `turn` is `LEFT`, `RIGHT`
+  or null. `offRoute` = horizontal distance from the player to the route (used for rerouting, FR-08).
 
 ## `TrailRouter.plan(pinId, dim, trail, start, goal)` (FR-04)
 A* over a graph of the dimension's breadcrumbs (block centres):
