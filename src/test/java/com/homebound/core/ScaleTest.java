@@ -1,5 +1,6 @@
 package com.homebound.core;
 
+import com.homebound.core.model.Breadcrumb;
 import com.homebound.core.model.ChunkKey;
 import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
@@ -32,15 +33,15 @@ class ScaleTest {
             session.addCustomPin("", OW, random.nextInt(4000) - 2000, 64, random.nextInt(4000) - 2000,
                     PinColors.SWATCHES.get(i % PinColors.SWATCHES.size()));
         }
-        // A winding 40 km walk: the tracker keeps the newest 2000 checkpoints.
+        // A full trail: 2000 winding checkpoints 10 blocks apart (added directly, so none are simplified away).
         double x = 0;
         double z = 0;
         double heading = 0;
-        for (int step = 0; step < 40_000; step++) {
-            heading += (random.nextDouble() - 0.5) * 0.3;
-            x += Math.cos(heading);
-            z += Math.sin(heading);
-            session.tracker().onPosition(OW, x, 64, z);
+        for (int i = 0; i < 2000; i++) {
+            heading += (random.nextDouble() - 0.5) * 1.2;
+            x += 10 * Math.cos(heading);
+            z += 10 * Math.sin(heading);
+            session.data().breadcrumbs(OW).add(new Breadcrumb((int) x, 64, (int) z, i == 0));
         }
         for (int cx = -100; cx < 100; cx++) {
             for (int cz = -100; cz < 100; cz++) {

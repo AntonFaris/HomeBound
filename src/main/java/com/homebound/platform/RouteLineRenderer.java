@@ -147,7 +147,11 @@ final class RouteLineRenderer {
         return segments;
     }
 
-    private static void pass(List<float[]> segments, Matrix4f matrix, Matrix3f normal, float width,
+    /**
+     * Draws {from x, y, z, to x, y, z} line pieces in one color and width with the vanilla lines shader.
+     * The caller sets the shader, blend and depth state first (also used by {@link PinMarkerRenderer}).
+     */
+    static void pass(List<float[]> segments, Matrix4f matrix, Matrix3f normal, float width,
                              int r, int g, int b, int a) {
         RenderSystem.lineWidth(width);
         BufferBuilder builder = Tesselator.getInstance().getBuilder();

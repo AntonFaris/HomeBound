@@ -45,6 +45,19 @@
   "toast.homebound.guidance_off": "Directions are off here",
   "toast.homebound.guidance_off.detail": "Set in homebound-client.toml",
 
+  "marker.homebound.label": "%s · %s blocks",
+
+  "screen.homebound.settings": "Settings",
+  "settings.homebound.guidance": "Directions",
+  "settings.homebound.guidance_here": "Directions in this world",
+  "settings.homebound.markers": "Pin markers in the world",
+  "settings.homebound.marker_range": "Marker range",
+  "settings.homebound.terrain": "Terrain colors on the map",
+  "settings.homebound.explore_radius": "Explored area around you",
+  "settings.homebound.spacing": "Breadcrumb spacing",
+  "settings.homebound.blocks": "%s blocks",
+  "settings.homebound.chunks": "%s chunks",
+
   "screen.homebound.new_pin": "New Pin",
   "screen.homebound.name": "Name",
   "screen.homebound.color": "Color",

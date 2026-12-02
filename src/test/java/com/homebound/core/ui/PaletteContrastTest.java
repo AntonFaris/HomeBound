@@ -30,6 +30,7 @@ class PaletteContrastTest {
         textOn(CARD_BG, MAP_GROUND, TEXT);                     // route card
         textOn(FOOTER_BG, MAP_GROUND, TEXT_DIM, STATUS);       // footer hint, status, coordinates
         textOn(LABEL_BG, MAP_GROUND, TEXT);                    // selected pin name
+        textOn(LABEL_BG, ANY_WORLD, TEXT);                     // in-world pin marker labels
         textOn(DIALOG_BG, ANY_WORLD, TEXT, TEXT_DIM);          // pin dialog and toasts
         textOn(HUD_BG, ANY_WORLD, TEXT, HUD_TEXT_DIM);         // route HUD
     }

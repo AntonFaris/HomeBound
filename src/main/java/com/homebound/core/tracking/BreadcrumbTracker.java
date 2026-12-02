@@ -10,7 +10,8 @@ import java.util.function.IntSupplier;
  * Turns the player's per-tick position into breadcrumb checkpoints (FR-01).
  * <ul>
  *   <li>A checkpoint is logged once the player is {@code spacing} blocks (horizontally) from the last one.</li>
- *   <li>Each dimension keeps at most {@code cap} checkpoints; the oldest are dropped first.</li>
+ *   <li>Each dimension keeps at most {@code cap} checkpoints. When full, the oldest half is first
+ *       simplified to its corners ({@link TrailCompactor}); only if that isn't enough are the oldest dropped.</li>
  *   <li>A new segment starts on the first position after construction (login), after a dimension change,
  *       after {@link #breakSegment()} (respawn), or after a single-tick jump over {@link #TELEPORT_DISTANCE}.</li>
  * </ul>
@@ -72,6 +73,9 @@ public final class BreadcrumbTracker {
     private void append(Deque<Breadcrumb> trail, Breadcrumb crumb) {
         trail.addLast(crumb);
         int max = Math.max(1, cap.getAsInt());
+        if (trail.size() > max) {
+            TrailCompactor.compactOldestHalf(trail);
+        }
         if (trail.size() > max) {
             while (trail.size() > max) {
                 trail.pollFirst();

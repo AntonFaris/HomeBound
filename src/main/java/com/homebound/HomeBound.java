@@ -20,6 +20,7 @@ public class HomeBound {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             context.registerConfig(ModConfig.Type.CLIENT, HomeBoundConfig.SPEC);
             ClientEvents.init(context.getModEventBus());
+            ClientEvents.registerConfigScreen(context);
         }
         LOGGER.info("HomeBound loaded");
     }

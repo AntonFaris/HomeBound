@@ -13,11 +13,13 @@ import com.homebound.core.ui.Palette;
 import com.homebound.platform.ui.MapScreen;
 import com.homebound.platform.ui.NoticeToast;
 import com.homebound.platform.ui.RouteHud;
+import com.homebound.platform.ui.SettingsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -26,6 +28,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModLoadingContext;
 
 import java.nio.file.Path;
 
@@ -46,6 +49,7 @@ public final class ClientEvents {
     private static ClientEvents instance;
 
     private final SpawnPointDetector spawnDetector = new SpawnPointDetector();
+    private final TerrainSampler terrainSampler = new TerrainSampler();
     private NavDataStore store;
     private NavSession session;
     /** FR-12: this world's name for the {@code guidance.disabledWorlds} config list. */
@@ -67,9 +71,21 @@ public final class ClientEvents {
             instance = new ClientEvents();
             MinecraftForge.EVENT_BUS.register(instance);
             MinecraftForge.EVENT_BUS.register(new RouteLineRenderer());
+            MinecraftForge.EVENT_BUS.register(new PinMarkerRenderer());
             modBus.addListener(KeyBindings::onRegister);
             modBus.addListener(ClientEvents::onRegisterOverlays);
         }
+    }
+
+    /** Puts HomeBound's {@link SettingsScreen} behind the Config button in the Mods list. */
+    public static void registerConfigScreen(ModLoadingContext context) {
+        context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SettingsScreen(parent)));
+    }
+
+    /** FR-12: the current world's name for {@code guidance.disabledWorlds}; empty outside a world. */
+    public static String worldKey() {
+        return instance == null || instance.session == null ? "" : instance.worldKey;
     }
 
     /** The current world's session, or null when not in a world. Used by the HUD and route line. */
@@ -149,6 +165,10 @@ public final class ClientEvents {
                     trackingDirty = true;
                 }
                 if (session.exploration().onPosition(dimension, player.getX(), player.getZ())) {
+                    trackingDirty = true;
+                }
+                if (HomeBoundConfig.TERRAIN_COLORS.get() && terrainSampler.sampleAround(session.data(), level, dimension,
+                        player.getX(), player.getZ(), HomeBoundConfig.EXPLORE_RADIUS.get())) {
                     trackingDirty = true;
                 }
 

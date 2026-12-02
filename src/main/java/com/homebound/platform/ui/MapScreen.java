@@ -1,6 +1,8 @@
 package com.homebound.platform.ui;
 
+import com.homebound.config.HomeBoundConfig;
 import com.homebound.core.NavSession;
+import com.homebound.core.map.MapShading;
 import com.homebound.core.map.MapViewport;
 import com.homebound.core.model.Breadcrumb;
 import com.homebound.core.model.ChunkKey;
@@ -22,8 +24,10 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,6 +57,8 @@ public final class MapScreen extends Screen {
 
     private final NavSession session;
     private final MapViewport view = new MapViewport();
+    /** Sampled terrain color -> lightened map color (MapShading is too slow to run per chunk per frame). */
+    private final Map<Integer, Integer> shadeCache = new HashMap<>();
     private boolean centered;
     private EditBox search;
     private String searchText = "";
@@ -111,6 +117,12 @@ public final class MapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.homebound.pin_here"), b -> pinHere())
                 .bounds(x, y, 64, 20)
                 .tooltip(Tooltip.create(Component.translatable("screen.homebound.pin_here.tooltip"))).build());
+        x -= 58;
+        addRenderableWidget(Button.builder(Component.translatable("screen.homebound.settings"), b -> {
+            if (minecraft != null) {
+                minecraft.setScreen(new SettingsScreen(this));
+            }
+        }).bounds(x, y, 56, 20).build());
 
         // Route card buttons (bottom of the map). Which ones show depends on the state; see updateCard.
         int slotB = cardRight() - 4 - CARD_BUTTON_W;
@@ -178,6 +190,7 @@ public final class MapScreen extends Screen {
      */
     private void drawExplored(GuiGraphics g, String dim) {
         Set<Long> explored = session.data().exploredOrEmpty(dim);
+        Map<Long, Integer> colors = HomeBoundConfig.TERRAIN_COLORS.get() ? session.data().chunkColorsOrEmpty(dim) : Map.of();
         int cx0 = Math.floorDiv((int) Math.floor(view.toWorldX(view.left())), 16);
         int cx1 = Math.floorDiv((int) Math.floor(view.toWorldX(view.right())), 16);
         int cz0 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.top())), 16);
@@ -186,13 +199,18 @@ public final class MapScreen extends Screen {
         if (visible <= explored.size()) {
             for (int cz = cz0; cz <= cz1; cz++) {
                 int runStart = Integer.MIN_VALUE;
+                int runColor = 0;
                 for (int cx = cx0; cx <= cx1 + 1; cx++) {
-                    boolean on = cx <= cx1 && explored.contains(ChunkKey.pack(cx, cz));
+                    long key = ChunkKey.pack(cx, cz);
+                    boolean on = cx <= cx1 && explored.contains(key);
+                    int color = on ? chunkColor(colors, key) : 0;
+                    if (runStart != Integer.MIN_VALUE && (!on || color != runColor)) {
+                        fillChunks(g, runStart, cx, cz, runColor);
+                        runStart = Integer.MIN_VALUE;
+                    }
                     if (on && runStart == Integer.MIN_VALUE) {
                         runStart = cx;
-                    } else if (!on && runStart != Integer.MIN_VALUE) {
-                        fillChunks(g, runStart, cx, cz);
-                        runStart = Integer.MIN_VALUE;
+                        runColor = color;
                     }
                 }
             }
@@ -211,14 +229,20 @@ public final class MapScreen extends Screen {
             if (y1 < view.top() || y0 > view.bottom()) {
                 continue;
             }
-            g.fill(x0, y0, x1, y1, EXPLORED);
+            g.fill(x0, y0, x1, y1, chunkColor(colors, key));
         }
     }
 
+    /** The map color of an explored chunk: its lightened terrain color, or plain tan if it has none. */
+    private int chunkColor(Map<Long, Integer> colors, long key) {
+        Integer rgb = colors.get(key);
+        return rgb == null ? EXPLORED : shadeCache.computeIfAbsent(rgb, MapShading::forMap);
+    }
+
     /** Fills chunks [fromCx, toCx) in row cz. */
-    private void fillChunks(GuiGraphics g, int fromCx, int toCx, int cz) {
+    private void fillChunks(GuiGraphics g, int fromCx, int toCx, int cz, int color) {
         g.fill((int) Math.floor(view.toScreenX(fromCx * 16)), (int) Math.floor(view.toScreenY(cz * 16)),
-                (int) Math.floor(view.toScreenX(toCx * 16)), (int) Math.floor(view.toScreenY(cz * 16 + 16)), EXPLORED);
+                (int) Math.floor(view.toScreenX(toCx * 16)), (int) Math.floor(view.toScreenY(cz * 16 + 16)), color);
     }
 
     private void drawTrail(GuiGraphics g, String dim) {

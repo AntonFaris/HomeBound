@@ -55,14 +55,33 @@ class BreadcrumbTrackerTest {
     }
 
     @Test
-    void capDropsOldestAndKeepsHeadAsSegmentStart() {
+    void whenNothingCanBeSimplifiedTheCapDropsTheOldestAndKeepsTheHeadAsSegmentStart() {
         BreadcrumbTracker t = tracker(5);
-        walk(t, 200, 1);
+        for (int i = 0; i < 40; i++) {
+            t.onPosition(OW, i * 10, 64, (i % 2) * 20); // zig-zag: every checkpoint is a corner
+        }
         List<Breadcrumb> trail = new ArrayList<>(data.breadcrumbs(OW));
         assertEquals(5, trail.size());
-        assertEquals(200, trail.get(4).x());
-        assertEquals(160, trail.get(0).x());
+        assertEquals(390, trail.get(4).x());
+        assertEquals(350, trail.get(0).x());
         assertTrue(trail.get(0).segmentStart());
+    }
+
+    @Test
+    void aFullTrailShrinksItsOldStraightPartsInsteadOfForgettingThem() {
+        BreadcrumbTracker t = tracker(50);
+        for (int x = 0; x <= 1000; x++) {
+            t.onPosition(OW, x, 64, 0); // 1000 blocks east...
+        }
+        for (int z = 1; z <= 1000; z++) {
+            t.onPosition(OW, 1000, 64, z); // ...then 1000 south: 200 checkpoints for a cap of 50
+        }
+        List<Breadcrumb> trail = new ArrayList<>(data.breadcrumbs(OW));
+        assertTrue(trail.size() <= 50);
+        assertEquals(0, trail.get(0).x(), "the start of the walk is still there");
+        assertTrue(trail.get(0).segmentStart());
+        assertTrue(trail.stream().anyMatch(b -> b.x() == 1000 && b.z() == 0), "the corner is kept");
+        assertEquals(1000, trail.get(trail.size() - 1).z(), "the newest checkpoint is kept");
     }
 
     @Test
