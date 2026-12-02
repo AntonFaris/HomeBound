@@ -13,8 +13,7 @@ public final class PinColors {
     public static final int CYAN = 0xFF42D4F4;
     public static final int MAGENTA = 0xFFF032E6;
 
-    /** The color picker choices. Used by the Phase 2 pin modal (WF-03). */
-    @SuppressWarnings("unused")
+    /** The color picker choices in the pin modal (WF-03). */
     public static final List<Integer> SWATCHES =
             List.of(RED, GREEN, YELLOW, BLUE, ORANGE, PURPLE, CYAN, MAGENTA);
 
