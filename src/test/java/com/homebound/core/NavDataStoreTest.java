@@ -1,0 +1,120 @@
+package com.homebound.core;
+
+import com.homebound.core.model.Breadcrumb;
+import com.homebound.core.model.NavData;
+import com.homebound.core.model.Pin;
+import com.homebound.core.model.PinColors;
+import com.homebound.core.model.PinType;
+import com.homebound.core.storage.NavDataStore;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class NavDataStoreTest {
+    @TempDir
+    Path dir;
+
+    private static NavData sample() {
+        NavData data = new NavData();
+        data.pins().add(Pin.create(PinType.WORLD_ORIGIN, "World Origin", "minecraft:overworld", 10, 64, -20, PinColors.CYAN));
+        Pin home = Pin.create(PinType.HOME_RESPAWN, "Home / Respawn", "minecraft:the_nether", -5, 70, 300, PinColors.ORANGE);
+        home.setStale(true);
+        data.pins().add(home);
+        data.pins().add(Pin.create(PinType.CUSTOM, "Mine \"entrance\" ✓", "minecraft:overworld", 1, 2, 3, PinColors.RED));
+        data.setNextPinNumber(4);
+        data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(0, 64, 0, true));
+        data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(10, 65, 0, false));
+        return data;
+    }
+
+    @Test
+    void roundTripKeepsEverything() {
+        Path file = dir.resolve("homebound/nav_data.json");
+        NavData original = sample();
+        try (NavDataStore store = new NavDataStore(file)) {
+            store.saveSync(original);
+        }
+        assertTrue(Files.exists(file));
+
+        NavData loaded;
+        try (NavDataStore store = new NavDataStore(file)) {
+            loaded = store.load();
+        }
+        assertEquals(3, loaded.pins().size());
+        assertEquals(4, loaded.nextPinNumber());
+        for (int i = 0; i < 3; i++) {
+            Pin a = original.pins().get(i);
+            Pin b = loaded.pins().get(i);
+            assertEquals(a.id(), b.id());
+            assertEquals(a.type(), b.type());
+            assertEquals(a.name(), b.name());
+            assertEquals(a.dimension(), b.dimension());
+            assertEquals(a.x(), b.x());
+            assertEquals(a.y(), b.y());
+            assertEquals(a.z(), b.z());
+            assertEquals(a.color(), b.color());
+            assertEquals(a.createdAt(), b.createdAt());
+            assertEquals(a.stale(), b.stale());
+        }
+        assertEquals(2, loaded.breadcrumbs("minecraft:overworld").size());
+        assertEquals(new Breadcrumb(10, 65, 0, false), loaded.breadcrumbs("minecraft:overworld").peekLast());
+    }
+
+    @Test
+    void missingFileGivesEmptyData() {
+        try (NavDataStore store = new NavDataStore(dir.resolve("nope/nav_data.json"))) {
+            NavData data = store.load();
+            assertTrue(data.pins().isEmpty());
+            assertEquals(1, data.nextPinNumber());
+        }
+    }
+
+    @Test
+    void corruptFileIsQuarantinedAndBackupIsUsed() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        NavData first = sample();
+        try (NavDataStore store = new NavDataStore(file)) {
+            store.saveSync(first);
+            first.pins().remove(2);
+            store.saveSync(first); // previous version (3 pins) becomes .bak
+        }
+        Files.writeString(file, "{ this is not json");
+
+        NavData loaded;
+        try (NavDataStore store = new NavDataStore(file)) {
+            loaded = store.load();
+        }
+        assertEquals(3, loaded.pins().size(), "restored from .bak");
+        assertFalse(Files.exists(file), "corrupt file moved out of the way");
+        try (Stream<Path> files = Files.list(dir)) {
+            assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("nav_data.json.corrupt-")));
+        }
+    }
+
+    @Test
+    void structurallyWrongFileWithNoBackupStartsFresh() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        Files.writeString(file, "{\"pins\": [ {\"id\": \"x\", \"type\": \"NOT_A_TYPE\"} ]}");
+        try (NavDataStore store = new NavDataStore(file)) {
+            assertTrue(store.load().pins().isEmpty());
+        }
+    }
+
+    @Test
+    void noTempFileLeftBehind() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        try (NavDataStore store = new NavDataStore(file)) {
+            store.saveAsync(sample());
+            store.saveAsync(sample());
+        } // close() waits for queued saves
+        assertTrue(Files.exists(file));
+        assertFalse(Files.exists(dir.resolve("nav_data.json.tmp")));
+    }
+}
