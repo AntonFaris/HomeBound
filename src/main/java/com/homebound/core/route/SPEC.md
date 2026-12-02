@@ -4,7 +4,8 @@
 - `Point(x, y, z)`: block coordinates; `distanceTo` is horizontal.
 - `Route(pinId, dimension, points, length, usesTrail)`: at least 2 points (start = player position when
   planned, end = centre of the pin's block). `length` = horizontal length of the polyline.
-  `usesTrail = false` means the straight-line fallback.
+  `usesTrail = false` means the straight-line fallback. `viaPortal = true` (fix #11): the route ends at a portal
+  because the pin is in another dimension (`toPortal()`; the 5-argument constructor means false).
 - `Guidance(remaining, target, turn, turnDistance, offRoute)`: what the HUD shows. `turn` is `LEFT`, `RIGHT`
   or null. `offRoute` = horizontal distance from the player to the route (used for rerouting, FR-08).
 
@@ -32,3 +33,18 @@ A* over a graph of the dimension's breadcrumbs (block centres):
   `turnDistance` is measured along the route.
 - `relativeBearing(yaw, from, to)`: degrees to rotate a "straight ahead" arrow to point at `to`;
   positive = clockwise (target on the player's right). Range (−180, 180].
+
+## `TerrainGrid`, `TerrainSource` (fix #10)
+`TerrainGrid(minX, minZ, size)`: one cell per block column with a standing height and a kind: `UNKNOWN`
+(not read; treated as flat and walkable), `GROUND`, `WATER` (swimmable, costs ×3), `BLOCKED` (never entered).
+`TerrainSource.around(dim, center)` returns one (or null); the platform implements it.
+
+## `TerrainRefiner.refine(route, grid)` (fix #10)
+For every leg, the part inside the grid (2-cell margin, Liang–Barsky clipping) is checked for a straight walk:
+no BLOCKED or WATER column, no step more than `MAX_UP` 1 up or `MAX_DOWN` 3 down. If it can't be walked:
+- 8-way A* over the grid (no corner cutting past obstacles; diagonal √2; water ×3; +0.5 per step up;
+  octile heuristic; at most 40,000 expansions). The leg's end cells may be blocked (pin on magma, etc.).
+- The path is smoothed: from each kept cell, jump to the furthest cell still walkable in a straight line
+  (water allowed only where the A* path itself swims).
+- Legs that already walk straight, have no known terrain, or have no way around stay unchanged; if nothing
+  changed the same `Route` object is returned. Heights come from the grid (unknown → the leg's average).

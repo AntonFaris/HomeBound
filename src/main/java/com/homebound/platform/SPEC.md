@@ -29,6 +29,19 @@ treated as "not sent yet" and retried each tick; after 60 s (1200 ticks) it is a
 button. `ClientEvents.worldKey()` gives the settings screen the current world key ("" outside a world).
 Each settled tick also runs `TerrainSampler` when `map.terrainColors` is on (marks tracking data dirty).
 
+**Portal trips (fix #11):** every settled tick remembers the player's dimension and block position. When the next
+settled position is in another dimension and the player didn't die in between, `session.recordPortal(old, new)`
+runs (log: `HomeBound remembered a portal: ...`). `NEXT_LEG` from `updateRoute` shows the toast
+"Through the portal: on to / <pin name>". A cross-dimension `/tp` also counts as a trip (known gap).
+At login the session gets a `TerrainScanner` as its terrain source.
+
+## `TerrainScanner` (fix #10)
+`around(dim, center)`: null unless `dim` is the loaded level. Otherwise a 129 × 129 `TerrainGrid` around `center`;
+for every column in a loaded chunk it scans down from the `MOTION_BLOCKING` height (at most 48 blocks):
+lava, fire, campfires, cactus, magma, powder snow, sweet berry bushes, wither roses → BLOCKED; water → WATER;
+leaves and blocks with no collision (grass, flowers, air) are looked through; the first solid block → GROUND,
+standing height = its y + 1. Runs only when a route is planned (Route button, reroute, resume, next leg).
+
 ## `TerrainSampler`
 Each tick, colors up to 4 explored chunks within the explore radius that are loaded and have no color yet.
 A chunk's color = average `MapColor.col` of the top block (`MOTION_BLOCKING` height − 1) at 16 points

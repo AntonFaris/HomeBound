@@ -6,7 +6,8 @@ Doesn't pause the game. Shows only the **current dimension**.
 
 **Layout**
 - Left panel (150 px): "Pins (n)", search box, scrollable pin list (color square + name; stale names
-  grey). The selected row is highlighted. "a-b / n" shows when the list overflows.
+  grey). Pins in other dimensions follow, greyed, as "Name · The Nether"; clicking one selects it without
+  moving the map. The selected row is highlighted. "a-b / n" shows when the list overflows.
 - Map area (rest of the screen):
 
 | Element | Look |
@@ -16,6 +17,7 @@ Doesn't pause the game. Shows only the **current dimension**.
 | Breadcrumb | 2×2 dark blue `#163A6B` dot |
 | Pin | Black-outlined square in the pin color; locked pins slightly larger; stale pins translucent; selected/hovered pins get a white border; the selected pin shows its name on a dark box |
 | Player | White arrow with black outline, rotated to the player's facing |
+| Portal (fix #11) | 7×7 purple `#B07CFF` square with a black edge at each end of a recorded portal trip in this dimension |
 
 - Toolbar (top right): `Settings`, `Pin Here`, `Recenter`, `-`, `+`.
 - Route on the map: the previewed route, or else the active route (if in this dimension), as a 2-px pink
@@ -27,12 +29,15 @@ Doesn't pause the game. Shows only the **current dimension**.
 |---|---|---|
 | Previewing a route to the selected pin | "Name · N blocks · along your trail" or "… · straight line (no trail)" | `Start`, `Cancel` |
 | A pin is selected (not the destination) | "Name · N blocks away" | `Route`, `Edit Pin` |
+| A pin in another dimension is selected | "Name · in The Nether" | `Route`, `Edit Pin` |
+| Previewing a route through a portal | "Name · N blocks to your portal, then on from there" | `Start`, `Cancel` |
 | A pin is selected, guidance is off (FR-12) | "Name · N blocks away · directions are off in this world" | `Route` (greyed out), `Edit Pin` |
 | The selected pin is the active destination | "Routing to Name · N blocks left" | `Cancel Route`, `Edit Pin` |
-| Nothing selected, a route is active | "Routing to Name · N blocks left" (or "(another dimension)") | `Cancel Route` |
+| Nothing selected, a route is active | "Routing to Name · N blocks left", "Routing to Name · N blocks to the portal", or "(another dimension)" | `Cancel Route` |
 | Nothing selected, no route | hidden | — |
 
-  `Route` plans from the player's current position. `Start` activates the route and closes the map.
+  `Route` plans from the player's current position. For a pin in another dimension with no known portal the
+  status says "No known portal to <dimension> yet: go through one once and it will be remembered". `Start` activates the route and closes the map.
   `Cancel Route` stops guidance immediately (FR-10) and shows "Route cancelled". Selecting another pin
   drops the preview. Clicks on the card background don't pan or select.
 - Click count (NFR-05): open with M, click a pin (1), `Route` (2), `Start` (3).
@@ -65,6 +70,8 @@ stripe in the destination pin's color:
 - **Next step** (second line): "Turn left/right in N blocks", "Turn left/right now" (< 3 blocks),
   "Continue straight" (no more turns), or "Straight line (no trail)" for fallback routes. Within 16 blocks
   (route distance) of a pin more than 4 blocks above or below: "Pin is N blocks below/above you".
+On a route to a portal the top line reads "Name (via portal)", and within 4 blocks of the portal the second line
+says "Walk into the portal" (no height hint on these routes).
 Guidance is recomputed every client tick (20×/s). Rerouting and arrival (FR-08) happen in `NavSession.updateRoute`;
 the HUD just shows the new route on the next frame and disappears on arrival.
 

@@ -13,8 +13,8 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 |---|---|
 | Stack | Forge 47.4.1, Minecraft 1.20.1, Java 17, official mappings |
 | v1 scope | Built phase by phase; each phase is reviewed before the next |
-| Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. Only the current dimension is shown. No cross-dimension routing or 8:1 scaling |
-| Pathfinding (Phase 3) | **Follow the player's breadcrumbs.** The client only has terrain for nearby chunks, so a block-level terrain route can't reach far pins. A* over the breadcrumb trail (ground the player has walked is walkable), with straight off-trail legs where the trail doesn't help; straight line if there's no trail. (Replaces the earlier "surface grid" plan) |
+| Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. The map shows the current dimension; the pin list also lists other dimensions' pins (greyed, below). Cross-dimension routes go through **portals the player has used** (recorded automatically, both directions, one hop: Overworld ↔ Nether / End). No 8:1 coordinate math: the real portal positions are used |
+| Pathfinding (Phase 3) | **Follow the player's breadcrumbs.** The client only has terrain for nearby chunks, so a block-level terrain route can't reach far pins. A* over the breadcrumb trail (ground the player has walked is walkable), with straight off-trail legs where the trail doesn't help; straight line if there's no trail. (Replaces the earlier "surface grid" plan). **Near the player** (129 × 129 blocks of loaded terrain) legs that can't be walked straight are bent around lava, fire, cactus, cliffs (> 1 up / > 3 down) and water (swim only if going around costs 3× more) with a grid A* |
 | Route persistence | The destination pin of the active route is saved (`activeRoute`). After rejoining, a new route is planned from where the player is once they are in the pin's dimension ("Route resumed" toast). Cancelling, arriving or deleting the pin forgets it |
 | Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) **and** 4 blocks up/down of the pin; route ends with a toast. The "Off route" toast shows at most every 5 s (rerouting itself is never delayed). Within 16 blocks of a pin more than 4 blocks above/below, the HUD says "Pin is N blocks below/above you" |
 | Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
@@ -23,6 +23,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
 | Breadcrumb cap | 2000 per dimension (configurable). When full, the oldest half is simplified to its corners first (4-block tolerance); only if that isn't enough is the oldest dropped |
 | In-world pin markers | Beam in the pin's color + facing label "Name · N blocks" for pins within 128 blocks (configurable); both show through blocks. Hidden while directions are off |
+| Respawn points set by command | Not detected, on purpose: `/spawnpoint` is an admin/cheat tool and HomeBound only tracks what the player does in normal play |
 | Settings | In-game Settings screen (map toolbar, or Mods → HomeBound → Config) edits `homebound-client.toml` live |
 | Explored area | Chunks within 4 chunks (circle) of the player (configurable) |
 | Corrupt save file | Skip broken entries and keep a `.corrupt-<time>` copy; if unreadable, quarantine it and load `.bak` |
@@ -35,7 +36,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | FR-01 | Must | Track position; breadcrumb every 10 blocks | Done (Phase 1) |
 | FR-02 | Must | Auto World Origin pin; Home / Respawn pin on bed/anchor | Done (Phase 1) |
 | FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 colors, select as destination | Done (Phase 2 + 3) |
-| FR-04 | Must | Walkable route with total distance; straight-line fallback | Done (Phase 3), along breadcrumbs, see Decisions |
+| FR-04 | Must | Walkable route with total distance; straight-line fallback | Done (Phase 3), along breadcrumbs; terrain-aware near the player and through used portals (later fixes) |
 | FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Done (Phase 3) |
 | FR-06 | Must | Map overlay (M): explored chunks, dark unexplored, trail, player + heading, pins | Done (Phase 2) |
 | FR-07 | Must | Same behavior in survival, hardcore, peaceful | Done (nothing depends on game mode) |
@@ -75,7 +76,9 @@ Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
       "color": "#FF42D4F4", "createdAt": 1796175152692, "stale": false }
   ],
   "breadcrumbs": { "minecraft:overworld": [ [-58, 76, 71, 1], [-59, 68, 81, 0] ] },
-  "explored":    { "minecraft:overworld": [ [-4, 4, 8368696], [-3, 4] ] }
+  "explored":    { "minecraft:overworld": [ [-4, 4, 8368696], [-3, 4] ] },
+  "portals": [ { "from": "minecraft:overworld", "fx": 100, "fy": 64, "fz": -5,
+                 "to": "minecraft:the_nether", "tx": 12, "ty": 70, "tz": -1 } ]
 }
 ```
 Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]` or `[chunkX, chunkZ, terrainRGB]`. A newer `version` is refused, not overwritten.

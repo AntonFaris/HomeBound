@@ -28,9 +28,9 @@ com.homebound
 │  ├─ storage/          nav_data.json read/write
 │  ├─ tracking/         breadcrumbs + explored chunks (+ trail compaction)
 │  ├─ map/              map viewport math + terrain color shading
-│  ├─ route/            breadcrumb route planning + HUD guidance
+│  ├─ route/            breadcrumb route planning, terrain fitting near the player, HUD guidance
 │  └─ ui/               Palette (all UI colors) + Contrast (NFR-07)
-└─ platform/            everything that touches Minecraft/Forge (+ in-world route line, pin markers, terrain sampling)
+└─ platform/            everything that touches Minecraft/Forge (+ in-world route line, pin markers, terrain sampling/scanning)
    └─ ui/               screens (map, pin dialog, settings), the route HUD and toasts
 ```
 - **`core` must never import Minecraft or Forge.** If logic needs game data, the platform layer passes
@@ -38,7 +38,8 @@ com.homebound
 - **All pin changes go through `NavSession`.** It calls the save callback, so every pin change is saved
   immediately (FR-11). Never mutate a `Pin` from UI code directly.
 - Breadcrumbs and explored chunks are saved on a 30 s debounce and on logout, not per change.
-- Dimensions are plain id strings (`minecraft:overworld`, `minecraft:the_nether`, ...). No cross-dimension logic.
+- Dimensions are plain id strings (`minecraft:overworld`, `minecraft:the_nether`, ...). The only cross-dimension
+  logic is portal routing in `NavSession` (recorded `PortalLink`s); never convert coordinates 8:1.
 
 ## Rules
 - Every Forge event handler wraps its body in `try/catch` and logs: a HomeBound bug must never crash the game.

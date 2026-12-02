@@ -11,6 +11,8 @@
     sections of the wrong type; an invalid `nextPinNumber` or `activeRoute`.
   - Explored chunks are `[cx, cz]` or `[cx, cz, rgb]` (terrain color). Older files have only two numbers and
     load fine; chunks without a color just draw plain.
+  - `portals` is an optional list of `{from, fx, fy, fz, to, tx, ty, tz}` objects; broken entries are skipped
+    like pins.
   - `activeRoute` (pin id string) is optional and only written while a route is active; files without it
     load fine, so the schema version stays 1.
   - Missing optional fields: `createdAt` → 0, `stale` → false, breadcrumb flag → 0.

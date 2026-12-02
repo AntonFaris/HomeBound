@@ -14,5 +14,7 @@ Route planning along the player's breadcrumbs (FR-04) and turning a route into H
   Use the spatial grid for neighbour lookups, never an all-pairs loop.
 - The A* heuristic must never overestimate (straight-line distance). Every edge costs at least its
   distance, so the off-trail penalty must stay ≥ 1.
-- Routes are not saved; they live on `NavSession` until cancelled, the destination is deleted, or the
-  player leaves the world. Rerouting and arrival (FR-08) live in `NavSession.updateRoute`, using `Guidance.offRoute`.
+- `TerrainRefiner` only ever bends legs inside the grid; it must never drop the start or the end point, and
+  `TerrainRefinerTest.assertWalkable` is the check that every refined piece can really be walked.
+- Route objects aren't saved, only the destination pin id (`NavData.activeRoutePinId`); after rejoining
+  `NavSession.resumeRoute` plans a fresh route. Rerouting and arrival (FR-08) live in `NavSession.updateRoute`, using `Guidance.offRoute`.
