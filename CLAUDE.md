@@ -62,8 +62,8 @@ com.homebound
 
 ## Git
 - **Never commit unless asked.** The user usually commits themselves; when asked for messages, give them, don't commit.
-- `logs/` at the repo root is tracked by mistake and changes on every game launch: never stage it.
-  Stage by path, not `git add .`. `build/`, `run/`, `.gradle/`, `.idea/` are ignored.
+- `logs/` (Minecraft logs at the repo root), `build/`, `run/`, `.gradle/`, `.idea/` are git-ignored.
+  Still prefer staging by path over `git add .`.
 - The 11 Mend/CVE warnings on `build.gradle` line 131 (Netty, Guava, Log4j, ...) come from Minecraft/Forge
   itself, are not shipped in the mod jar, and must not be "fixed" by overriding versions.
 

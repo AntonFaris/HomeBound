@@ -48,7 +48,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | NFR-04 | Should | Map opens on demand 100% of the time | Done |
 | NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Done: M, then click pin (1) → Route (2) → Start (3) |
 | NFR-06 | Could | ≤ 2 files to change per Minecraft version update | Partly: Minecraft code isolated in `platform/` |
-| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Done (Phase 4): `PaletteContrastTest`; trail, route, footer, HUD and dialog colors adjusted to pass. The in-world route line can't be guaranteed (terrain varies) |
+| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Done (Phase 4): `PaletteContrastTest`; trail, route, footer, HUD and dialog colors adjusted to pass. The in-world route line can't be measured (terrain varies) but has a dark edge + bright body and a faint see-through copy |
 | NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Done (Phase 4): `ScaleTest` with 200 pins, 2000 breadcrumbs, 40,000 explored chunks; slowest route well under 1 s; the map only draws visible chunks |
 
 ## Phases

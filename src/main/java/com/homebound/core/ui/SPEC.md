@@ -21,4 +21,6 @@
 ## What is checked (`PaletteContrastTest`)
 - Text: pin list, route card, footer, selected-pin label, dialog/toasts, HUD, over every possible surface.
 - Markers: trail dots and pins on explored ground; player arrow and map route on both grounds; HUD arrow over any world.
-- Not checked: the in-world route line (terrain can be any color) and pin fill colors (the black edge carries them).
+- Not checked: the in-world route line, because terrain can be any color. It uses the same edge + body idea as the
+  map route: a dark edge for light ground and the bright pink line for dark ground. Pin fill colors aren't
+  checked either (the black edge carries them).

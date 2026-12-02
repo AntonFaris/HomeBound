@@ -41,11 +41,16 @@ Known gap: `/spawnpoint` and other command-set spawns are not detected.
 
 ## `RouteLineRenderer` (FR-05 ground route line)
 On `RenderLevelStageEvent` stage `AFTER_TRANSLUCENT_BLOCKS`, while a route is active in the current dimension:
-- Draws the route as pink (`Palette.ROUTE`, `#FF4FA8`) world lines, split into ≤ 2-block pieces.
+- Draws the route as world lines split into ≤ 2-block pieces, in three passes (immediate mode with the
+  vanilla lines shader, so width and depth test can be set):
+  1. a faint pink copy (alpha `0x55`, width 2) with **no depth test**: the route shows through hills and walls;
+  2. a dark edge (black, alpha `0xB0`, width 7), depth-tested, not writing depth;
+  3. the bright pink line (`Palette.ROUTE`, `#FF4FA8`, width 3.5), depth-tested.
+  Render state (depth, blend, cull, line width) is restored afterwards.
 - Only pieces within 96 blocks (horizontal) of the player are drawn.
 - Each piece end snaps to the `MOTION_BLOCKING` ground height when the chunk is loaded and that height is
   within 4 blocks of the route's own height (so it doesn't jump onto treetops or cave ceilings); then +0.15.
-- Depth-tested: terrain in front hides the line.
+- Terrain in front hides the bright line and edge, but the faint copy stays visible.
 
 ## `KeyBindings`
 `OPEN_MAP`: translation key `key.homebound.open_map`, default `M`, category `key.categories.homebound`,
