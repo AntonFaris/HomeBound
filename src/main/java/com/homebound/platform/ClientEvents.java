@@ -5,13 +5,16 @@ import com.homebound.config.HomeBoundConfig;
 import com.homebound.core.NavSession;
 import com.homebound.core.model.NavData;
 import com.homebound.core.storage.NavDataStore;
+import com.homebound.core.route.RouteFollower;
 import com.homebound.platform.ui.MapScreen;
+import com.homebound.platform.ui.RouteHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -52,8 +55,19 @@ public final class ClientEvents {
         if (instance == null) {
             instance = new ClientEvents();
             MinecraftForge.EVENT_BUS.register(instance);
+            MinecraftForge.EVENT_BUS.register(new RouteLineRenderer());
             modBus.addListener(KeyBindings::onRegister);
+            modBus.addListener(ClientEvents::onRegisterOverlays);
         }
+    }
+
+    /** The current world's session, or null when not in a world. Used by the HUD and route line. */
+    public static NavSession session() {
+        return instance == null ? null : instance.session;
+    }
+
+    private static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("route_hud", RouteHud::render);
     }
 
     @SubscribeEvent
@@ -120,6 +134,12 @@ public final class ClientEvents {
                 }
                 if (session.exploration().onPosition(dimension, player.getX(), player.getZ())) {
                     trackingDirty = true;
+                }
+
+                // FR-05: refresh the HUD guidance for the active route (only in its dimension).
+                RouteFollower route = session.activeRoute();
+                if (route != null && route.route().dimension().equals(dimension)) {
+                    route.update(player.getX(), player.getZ());
                 }
 
                 if (pendingRespawnCheck) {

@@ -4,12 +4,16 @@ import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
+import com.homebound.core.route.Point;
+import com.homebound.core.route.Route;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NavSessionTest {
@@ -101,6 +105,38 @@ class NavSessionTest {
         assertEquals("World Origin", session.searchPins(OW, "origin").get(0).name());
         assertEquals(0, session.searchPins(OW, "fortress").size(), "other dimensions are hidden");
         assertEquals(1, session.pinsIn("minecraft:the_nether").size());
+    }
+
+    @Test
+    void routesOnlyGoToPinsInTheSameDimension() {
+        Pin farm = session.addCustomPin("Farm", OW, 30, 64, 40, PinColors.RED);
+        Pin fort = session.addCustomPin("Fort", "minecraft:the_nether", 0, 64, 0, PinColors.RED);
+        Point start = new Point(0.5, 64, 0.5);
+
+        Route route = session.planRoute(farm.id(), OW, start).orElseThrow();
+        assertEquals(farm.id(), route.pinId());
+        assertEquals(50, route.length(), 1.0); // no trail yet: straight line to the block centre
+        assertTrue(session.planRoute(fort.id(), OW, start).isEmpty());
+        assertTrue(session.planRoute("missing", OW, start).isEmpty());
+    }
+
+    @Test
+    void startCancelAndDeletingTheDestinationEndTheRoute() {
+        Pin farm = session.addCustomPin("Farm", OW, 30, 64, 40, PinColors.RED);
+        Pin other = session.addCustomPin("Other", OW, 5, 64, 5, PinColors.RED);
+        Route route = session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow();
+
+        session.startRoute(route);
+        assertNotNull(session.activeRoute());
+        assertTrue(session.cancelRoute());
+        assertNull(session.activeRoute());
+        assertFalse(session.cancelRoute(), "nothing to cancel");
+
+        session.startRoute(route);
+        session.removePin(other.id());
+        assertNotNull(session.activeRoute(), "deleting another pin keeps the route");
+        session.removePin(farm.id());
+        assertNull(session.activeRoute(), "deleting the destination cancels it");
     }
 
     @Test

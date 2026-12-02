@@ -5,6 +5,10 @@ import com.homebound.core.map.MapViewport;
 import com.homebound.core.model.Breadcrumb;
 import com.homebound.core.model.ChunkKey;
 import com.homebound.core.model.Pin;
+import com.homebound.core.route.Guidance;
+import com.homebound.core.route.Point;
+import com.homebound.core.route.Route;
+import com.homebound.core.route.RouteFollower;
 import com.homebound.platform.KeyBindings;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
@@ -37,6 +41,10 @@ public final class MapScreen extends Screen {
     private static final int TEXT = 0xFFFFFFFF;
     private static final int TEXT_DIM = 0xFF9A9A9A;
     private static final int OUTLINE = 0xFF000000;
+    private static final int ROUTE = 0xFFE0218A;
+    private static final int CARD_BG = 0xE0202326;
+    private static final int CARD_H = 26;
+    private static final int CARD_BUTTON_W = 70;
 
     private static final double ZOOM_STEP = 1.25;
     private static final double PIN_HIT_RADIUS = 6;
@@ -48,6 +56,12 @@ public final class MapScreen extends Screen {
     private EditBox search;
     private String searchText = "";
     private Button editButton;
+    private Button routeButton;
+    private Button startButton;
+    private Button cancelRouteButton;
+    private Button closePreviewButton;
+    /** A planned route shown on the map with a Start button (WF-04), not yet active. */
+    private Route preview;
     private String selectedPinId;
     private List<Pin> listed = List.of();
     private int listScroll;
@@ -93,12 +107,24 @@ public final class MapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.homebound.recenter"), b -> centerOnPlayer())
                 .bounds(x, y, 64, 20).build());
         x -= 66;
-        editButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.edit_pin"), b -> editSelected())
-                .bounds(x, y, 64, 20).build());
-        x -= 66;
         addRenderableWidget(Button.builder(Component.translatable("screen.homebound.pin_here"), b -> pinHere())
                 .bounds(x, y, 64, 20)
                 .tooltip(Tooltip.create(Component.translatable("screen.homebound.pin_here.tooltip"))).build());
+
+        // Route card buttons (bottom of the map). Which ones show depends on the state; see updateCard.
+        int slotB = cardRight() - 4 - CARD_BUTTON_W;
+        int slotA = slotB - 4 - CARD_BUTTON_W;
+        int by = cardTop() + 3;
+        routeButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.route"), b -> routeSelected())
+                .bounds(slotA, by, CARD_BUTTON_W, 20).build());
+        startButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.start"), b -> startPreview())
+                .bounds(slotA, by, CARD_BUTTON_W, 20).build());
+        cancelRouteButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.cancel_route"), b -> cancelRoute())
+                .bounds(slotA, by, CARD_BUTTON_W, 20).build());
+        editButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.edit_pin"), b -> editSelected())
+                .bounds(slotB, by, CARD_BUTTON_W, 20).build());
+        closePreviewButton = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> preview = null)
+                .bounds(slotB, by, CARD_BUTTON_W, 20).build());
     }
 
     @Override
@@ -118,12 +144,16 @@ public final class MapScreen extends Screen {
         String dim = currentDimension();
         listed = session.searchPins(dim, searchText);
         Pin selected = selectedPin();
-        editButton.active = selected != null;
+        if (preview != null && (selected == null || !preview.pinId().equals(selected.id()))) {
+            preview = null; // a different pin was selected
+        }
+        Component cardText = updateCard(dim, selected);
 
         g.fill(0, 0, width, height, UNEXPLORED);
         g.enableScissor(view.left(), view.top(), view.right(), view.bottom());
         drawExplored(g, dim);
         drawTrail(g, dim);
+        drawRoute(g, dim);
         Pin hovered = view.contains(mouseX, mouseY) ? pinAt(dim, mouseX, mouseY) : null;
         drawPins(g, dim, selected, hovered);
         drawPlayer(g);
@@ -131,6 +161,9 @@ public final class MapScreen extends Screen {
 
         drawPanel(g, mouseX, mouseY, selected);
         drawFooter(g, mouseX, mouseY);
+        if (cardText != null) {
+            drawCard(g, cardText);
+        }
         super.render(g, mouseX, mouseY, partialTick);
 
         if (hovered != null) {
@@ -182,6 +215,99 @@ public final class MapScreen extends Screen {
                 g.drawString(font, pin.name(), sx + r + 5, sy - 4, TEXT, true);
             }
         }
+    }
+
+    /** The previewed route, or else the active route if it's in this dimension. */
+    private void drawRoute(GuiGraphics g, String dim) {
+        Route route = preview;
+        RouteFollower active = session.activeRoute();
+        if (route == null && active != null && active.route().dimension().equals(dim)) {
+            route = active.route();
+        }
+        if (route == null) {
+            return;
+        }
+        List<Point> pts = route.points();
+        for (int i = 0; i < pts.size() - 1; i++) {
+            drawLine(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
+                    view.toScreenX(pts.get(i + 1).x()), view.toScreenY(pts.get(i + 1).z()), ROUTE);
+        }
+    }
+
+    /** A 2-px thick line, drawn as a rotated rectangle. */
+    private static void drawLine(GuiGraphics g, double x1, double y1, double x2, double y2, int color) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.5) {
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(x1, y1, 0);
+        g.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
+        g.fill(0, -1, (int) Math.ceil(len), 1, color);
+        g.pose().popPose();
+    }
+
+    /**
+     * Shows or hides the card buttons for the current state and returns the card text, or null to hide
+     * the card: a route preview (Start / Cancel), a selected pin (Route or Cancel Route, plus Edit Pin),
+     * or just the active route (Cancel Route: FR-10, one click after opening the map).
+     */
+    private Component updateCard(String dim, Pin selected) {
+        RouteFollower active = session.activeRoute();
+        Pin destination = active == null ? null : session.findById(active.route().pinId()).orElse(null);
+        boolean previewing = preview != null && selected != null;
+        boolean selectedIsDestination = selected != null && selected == destination;
+
+        startButton.visible = previewing;
+        closePreviewButton.visible = previewing;
+        routeButton.visible = !previewing && selected != null && !selectedIsDestination;
+        cancelRouteButton.visible = !previewing && destination != null && (selected == null || selectedIsDestination);
+        editButton.visible = !previewing && selected != null;
+
+        if (previewing) {
+            String key = preview.usesTrail() ? "screen.homebound.preview_trail" : "screen.homebound.preview_straight";
+            return Component.translatable(key, selected.name(), Math.round(preview.length()));
+        }
+        if (destination != null && (selected == null || selectedIsDestination)) {
+            if (!active.route().dimension().equals(dim)) {
+                return Component.translatable("screen.homebound.routing_elsewhere", destination.name());
+            }
+            Guidance g = active.latest();
+            long left = Math.round(g != null ? g.remaining() : active.route().length());
+            return Component.translatable("screen.homebound.routing", destination.name(), left);
+        }
+        if (selected != null) {
+            return Component.translatable("screen.homebound.selected", selected.name(), Math.round(distanceTo(selected)));
+        }
+        return null;
+    }
+
+    private void drawCard(GuiGraphics g, Component text) {
+        int top = cardTop();
+        g.fill(cardLeft(), top, cardRight(), top + CARD_H, CARD_BG);
+        g.renderOutline(cardLeft(), top, cardRight() - cardLeft(), CARD_H, 0xFF5A5F66);
+        int textWidth = cardRight() - 2 * (CARD_BUTTON_W + 4) - (cardLeft() + 8) - 8;
+        String line = font.plainSubstrByWidth(text.getString(), Math.max(20, textWidth));
+        g.drawString(font, line, cardLeft() + 8, top + 9, TEXT, false);
+    }
+
+    private int cardLeft() {
+        return view.left() + 8;
+    }
+
+    private int cardRight() {
+        return view.right() - 8;
+    }
+
+    private int cardTop() {
+        return height - 16 - CARD_H - 4;
+    }
+
+    private boolean inCard(double mouseX, double mouseY) {
+        return (preview != null || selectedPin() != null || session.activeRoute() != null)
+                && mouseX >= cardLeft() && mouseX < cardRight() && mouseY >= cardTop() && mouseY < cardTop() + CARD_H;
     }
 
     /** A small arrow at the player's position pointing the way they face. */
@@ -264,9 +390,7 @@ public final class MapScreen extends Screen {
         if (player == null) {
             return List.of(name);
         }
-        double dx = pin.x() + 0.5 - player.getX();
-        double dz = pin.z() + 0.5 - player.getZ();
-        int distance = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
+        int distance = (int) Math.round(distanceTo(pin));
         Component dist = Component.translatable("screen.homebound.distance", distance).withStyle(ChatFormatting.GRAY);
         if (pin.stale()) {
             return List.of(name, dist, Component.translatable("screen.homebound.stale").withStyle(ChatFormatting.RED));
@@ -295,6 +419,9 @@ public final class MapScreen extends Screen {
         }
         if (!view.contains(mouseX, mouseY)) {
             return false;
+        }
+        if (inCard(mouseX, mouseY)) {
+            return true; // clicks on the card background don't pan the map or select a pin
         }
 
         String dim = currentDimension();
@@ -396,6 +523,44 @@ public final class MapScreen extends Screen {
         if (pin != null && minecraft != null) {
             minecraft.setScreen(PinEditScreen.edit(this, session, pin));
         }
+    }
+
+    /** WF-04: plan a route to the selected pin and preview it with Start / Cancel. */
+    private void routeSelected() {
+        Pin pin = selectedPin();
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (pin == null || player == null) {
+            return;
+        }
+        preview = session.planRoute(pin.id(), currentDimension(), new Point(player.getX(), player.getY(), player.getZ()))
+                .orElse(null);
+    }
+
+    /** Starts the previewed route and closes the map so the HUD is visible. */
+    private void startPreview() {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (preview == null || player == null) {
+            return;
+        }
+        session.startRoute(preview).update(player.getX(), player.getZ());
+        preview = null;
+        onClose();
+    }
+
+    /** FR-10: one click stops guidance; the HUD and route line are gone on the next frame. */
+    private void cancelRoute() {
+        if (session.cancelRoute()) {
+            showStatus(Component.translatable("screen.homebound.route_cancelled"));
+        }
+    }
+
+    /** Horizontal distance from the player to a pin, in blocks. */
+    private double distanceTo(Pin pin) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (player == null) {
+            return 0;
+        }
+        return Point.distance(player.getX(), player.getZ(), pin.x() + 0.5, pin.z() + 0.5);
     }
 
     private void showStatus(Component message) {

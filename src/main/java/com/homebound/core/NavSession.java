@@ -4,6 +4,10 @@ import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
+import com.homebound.core.route.Point;
+import com.homebound.core.route.Route;
+import com.homebound.core.route.RouteFollower;
+import com.homebound.core.route.TrailRouter;
 import com.homebound.core.tracking.BreadcrumbTracker;
 import com.homebound.core.tracking.ExplorationTracker;
 
@@ -29,6 +33,7 @@ public final class NavSession {
     private final BreadcrumbTracker tracker;
     private final ExplorationTracker exploration;
     private final Runnable onPinsChanged;
+    private RouteFollower activeRoute;
 
     public NavSession(NavData data, IntSupplier breadcrumbSpacing, IntSupplier breadcrumbCap,
                       IntSupplier exploreRadius, Runnable onPinsChanged) {
@@ -84,6 +89,38 @@ public final class NavSession {
 
     public Optional<Pin> findById(String id) {
         return data.pins().stream().filter(p -> p.id().equals(id)).findFirst();
+    }
+
+    // ---- routes (FR-04, FR-05, FR-10). Not saved: a route ends when the player leaves the world. ----
+
+    /**
+     * Plans a route from {@code start} to a pin along the player's breadcrumbs, with straight-line
+     * legs where the trail doesn't help (straight line only if there's no trail at all). Returns
+     * empty if the pin doesn't exist or is in another dimension.
+     */
+    public Optional<Route> planRoute(String pinId, String dimension, Point start) {
+        return findById(pinId)
+                .filter(pin -> pin.dimension().equals(dimension))
+                .map(pin -> TrailRouter.plan(pin.id(), dimension, data.breadcrumbsOrEmpty(dimension), start,
+                        new Point(pin.x() + 0.5, pin.y(), pin.z() + 0.5)));
+    }
+
+    /** Makes {@code route} the active route, replacing any previous one. */
+    public RouteFollower startRoute(Route route) {
+        activeRoute = new RouteFollower(route);
+        return activeRoute;
+    }
+
+    /** FR-10: stops guidance. Returns true if a route was active. */
+    public boolean cancelRoute() {
+        boolean wasActive = activeRoute != null;
+        activeRoute = null;
+        return wasActive;
+    }
+
+    /** The active route, or null when not navigating. */
+    public RouteFollower activeRoute() {
+        return activeRoute;
     }
 
     /** FR-02: creates the permanent World Origin pin the first time; never moves it afterwards. */
@@ -174,6 +211,9 @@ public final class NavSession {
     public boolean removePin(String id) {
         boolean removed = data.pins().removeIf(p -> p.id().equals(id) && !p.type().isLocked());
         if (removed) {
+            if (activeRoute != null && activeRoute.route().pinId().equals(id)) {
+                activeRoute = null; // the destination is gone
+            }
             onPinsChanged.run();
         }
         return removed;
