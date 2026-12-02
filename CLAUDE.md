@@ -26,9 +26,10 @@ com.homebound
 │  ├─ model/            data classes
 │  ├─ storage/          nav_data.json read/write
 │  ├─ tracking/         breadcrumbs + explored chunks
-│  └─ map/              map viewport math
-└─ platform/            everything that touches Minecraft/Forge
-   └─ ui/               screens (map, pin dialog)
+│  ├─ map/              map viewport math
+│  └─ route/            breadcrumb route planning + HUD guidance
+└─ platform/            everything that touches Minecraft/Forge (+ the in-world route line)
+   └─ ui/               screens (map, pin dialog) and the route HUD
 ```
 - **`core` must never import Minecraft or Forge.** If logic needs game data, the platform layer passes
   plain values (dimension id strings, doubles, ints) in. This is what keeps it testable (NFR-06).

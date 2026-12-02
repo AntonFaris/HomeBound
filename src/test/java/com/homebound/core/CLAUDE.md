@@ -5,6 +5,7 @@ results are in `build/test-results/test/*.xml`.
 
 ## Rules
 - Test only `core/` code. Tests must not need Minecraft running (no `net.minecraft` / `net.minecraftforge`).
+- Test packages mirror the code: `core/route/*` is tested in `src/test/java/com/homebound/core/route/`.
 - One test class per core class or area, named `<Thing>Test`. Test names describe the behavior
   (`oneBrokenPinIsSkippedAndTheRestAreKept`), not the method.
 - Use `@TempDir` for any file IO; never write into `run/` or the project folder.

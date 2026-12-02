@@ -14,7 +14,8 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Stack | Forge 47.4.1, Minecraft 1.20.1, Java 17, official mappings |
 | v1 scope | Built phase by phase; each phase is reviewed before the next |
 | Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. Only the current dimension is shown. No cross-dimension routing or 8:1 scaling |
-| Pathfinding (Phase 3) | A* on a surface block-column grid over explored chunks: step up ≤ 1, drop ≤ 3, avoid lava/deep water; straight-line fallback |
+| Pathfinding (Phase 3) | **Follow the player's breadcrumbs.** The client only has terrain for nearby chunks, so a block-level terrain route can't reach far pins. A* over the breadcrumb trail (ground the player has walked is walkable), with straight off-trail legs where the trail doesn't help; straight line if there's no trail. (Replaces the earlier "surface grid" plan) |
+| Route persistence | Routes are not saved; leaving the world ends them |
 | Host toggle FR-12 (Phase 4) | Client config file (global switch + per-world/server deny list), no server mod |
 | Map look | Simple grid: explored chunks light, unexplored dark (no terrain colors) |
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
@@ -29,29 +30,30 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 |---|---|---|---|
 | FR-01 | Must | Track position; breadcrumb every 10 blocks | Done (Phase 1) |
 | FR-02 | Must | Auto World Origin pin; Home / Respawn pin on bed/anchor | Done (Phase 1) |
-| FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 colors, select as destination | Pins done (Phase 2); "select as destination" is Phase 3 |
-| FR-04 | Must | A* route through explored chunks, distance; straight-line fallback | Phase 3 |
-| FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Phase 3 |
+| FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 colors, select as destination | Done (Phase 2 + 3) |
+| FR-04 | Must | Walkable route with total distance; straight-line fallback | Done (Phase 3), along breadcrumbs, see Decisions |
+| FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Done (Phase 3) |
 | FR-06 | Must | Map overlay (M): explored chunks, dark unexplored, trail, player + heading, pins | Done (Phase 2) |
 | FR-07 | Must | Same behavior in survival, hardcore, peaceful | Done (nothing depends on game mode) |
 | FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks | Phase 4 |
 | FR-09 | Should | Rename / recolor / delete custom pins; Origin and Home can't be deleted | Done (Phase 2) |
-| FR-10 | Must | Cancel route in one click, HUD clears within 1 s | Phase 3 |
+| FR-10 | Must | Cancel route in one click, HUD clears within 1 s | Done (Phase 3): "Cancel Route" on the map card, clears on the next frame |
 | FR-11 | Must | Save every pin change immediately to nav_data.json; reload on join | Done (Phase 1) |
 | FR-12 | Could | Host config disables guidance, shows notice | Phase 4 |
-| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Phase 3 |
+| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Route planning ~30 ms for 2000 breadcrumbs; HUD updates 20×/s. FPS impact not measured yet (Phase 4) |
 | NFR-02 | Must | Local data only; no game/server changes; no cheats | Done |
 | NFR-03 | Must | 100% of pins reload after restart or crash | Done (atomic writes + `.bak`) |
 | NFR-04 | Should | Map opens on demand 100% of the time | Done |
-| NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Phase 3 |
+| NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Done: M, then click pin (1) → Route (2) → Start (3) |
 | NFR-06 | Could | ≤ 2 files to change per Minecraft version update | Partly: Minecraft code isolated in `platform/` |
 | NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Phase 4 |
 | NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Phase 4 |
 
 ## Phases
 1. **Core, storage, tracking** — done.
-2. **Map overlay and pin management** — done (untested in game at time of writing).
-3. **Pathfinding and live HUD** — route preview card (WF-04), Start / Cancel, HUD (WF-05).
+2. **Map overlay and pin management** — done.
+3. **Pathfinding and live HUD** — done (untested in game at time of writing): breadcrumb routes, route
+   card with Route / Start / Cancel Route (WF-04), HUD (WF-05), in-world route line.
 4. **Rerouting, arrival, host config, contrast and scale checks.**
 
 ## Data file: `nav_data.json` (schema version 1)
@@ -78,5 +80,5 @@ Bedrock / console / mobile editions; teleporting; any change to game mechanics; 
 
 ## Still undefined (decide before the phase that needs it)
 - Creative / adventure / spectator behavior (currently works the same as survival).
-- Turn-by-turn thresholds for "Turn right in 8 blocks" (Phase 3).
+- Turn-by-turn thresholds: chosen as 35° (see `core/route/SPEC.md`); confirm in play-testing.
 - Performance baseline hardware and maximum explored area for NFR-01 / NFR-08.

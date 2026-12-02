@@ -25,8 +25,19 @@ IntSupplier exploreRadius, Runnable onPinsChanged)`. Owns a `BreadcrumbTracker` 
 Every successful pin change calls `onPinsChanged` exactly once. Breadcrumb/exploration changes do not
 (the platform layer saves those on a 30 s debounce).
 
+### Routes (FR-04, FR-05, FR-10). Kept in memory only, never saved.
+| Method | Behavior |
+|---|---|
+| `planRoute(pinId, dim, start)` | `TrailRouter` route over this dimension's breadcrumbs to the pin's block centre. Empty if the pin is missing or in another dimension. Does not start it |
+| `startRoute(route)` | Makes it the active route (replacing any other); returns its `RouteFollower` |
+| `cancelRoute()` | Clears the active route; true if one was active |
+| `activeRoute()` | The active `RouteFollower`, or null |
+
+Deleting the destination pin also clears the active route. Logging out drops it with the session.
+
 ## Constants
 `OVERWORLD = "minecraft:overworld"`, `WORLD_ORIGIN_NAME`, `HOME_RESPAWN_NAME`, `HOME_RESPAWN_RADIUS = 16`.
 
 ## Subfolders
-`model/` data classes · `storage/` nav_data.json · `tracking/` breadcrumbs and exploration · `map/` viewport math.
+`model/` data classes · `storage/` nav_data.json · `tracking/` breadcrumbs and exploration · `map/` viewport math ·
+`route/` route planning and HUD guidance.
