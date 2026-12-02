@@ -11,6 +11,8 @@ public final class Palette {
     public static final int TRAIL = 0xFF163A6B;
     public static final int ROUTE = 0xFFFF4FA8;
     public static final int OUTLINE = 0xFF000000;
+    /** Portals the player has used, on the map (black-outlined like pins). */
+    public static final int PORTAL = 0xFFB07CFF;
     /** Dark box behind the selected pin's name, so white text stays readable on light ground. */
     public static final int LABEL_BG = 0xC0000000;
 

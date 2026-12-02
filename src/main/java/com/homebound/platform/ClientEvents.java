@@ -62,6 +62,13 @@ public final class ClientEvents {
     private boolean trackingDirty;
     private long lastTrackingSave;
     private long lastRerouteToast;
+    /** Fix #11: where the player last stood (settled), to record a portal trip when the dimension changes. */
+    private String lastDimension;
+    private int lastX;
+    private int lastY;
+    private int lastZ;
+    /** A death respawn into another dimension isn't a portal trip. */
+    private boolean diedSinceLastPosition;
 
     private ClientEvents() {
     }
@@ -117,6 +124,9 @@ public final class ClientEvents {
             trackingDirty = false;
             lastTrackingSave = System.currentTimeMillis();
             lastRerouteToast = 0;
+            lastDimension = null;
+            diedSinceLastPosition = false;
+            session.setTerrainSource(new TerrainScanner());
             spawnDetector.reset();
             worldKey = StorageLocator.worldKey(Minecraft.getInstance());
             session.setGuidanceAllowed(guidanceAllowedByConfig());
@@ -161,6 +171,7 @@ public final class ClientEvents {
                 }
 
                 String dimension = level.dimension().location().toString();
+                trackPortals(dimension, player);
                 if (session.tracker().onPosition(dimension, player.getX(), player.getY(), player.getZ())) {
                     trackingDirty = true;
                 }
@@ -209,6 +220,12 @@ public final class ClientEvents {
                             Component.translatable("toast.homebound.rerouted.detail"), Palette.ROUTE);
                 }
             }
+            case NEXT_LEG -> {
+                if (destination != null) {
+                    NoticeToast.show(Component.translatable("toast.homebound.next_leg"),
+                            Component.literal(destination.name()), destination.color());
+                }
+            }
             case ARRIVED -> {
                 if (destination != null) {
                     NoticeToast.show(Component.translatable("toast.homebound.arrived"),
@@ -218,6 +235,23 @@ public final class ClientEvents {
             case NONE -> {
             }
         }
+    }
+
+    /** Fix #11: a settled position in a new dimension (not after a death) records the portal trip. */
+    private void trackPortals(String dimension, LocalPlayer player) {
+        int x = (int) Math.floor(player.getX());
+        int y = (int) Math.floor(player.getY());
+        int z = (int) Math.floor(player.getZ());
+        if (lastDimension != null && !lastDimension.equals(dimension) && !diedSinceLastPosition
+                && session.recordPortal(lastDimension, lastX, lastY, lastZ, dimension, x, y, z)) {
+            HomeBound.LOGGER.info("HomeBound remembered a portal: {} {}, {}, {} -> {} {}, {}, {}",
+                    lastDimension, lastX, lastY, lastZ, dimension, x, y, z);
+        }
+        lastDimension = dimension;
+        lastX = x;
+        lastY = y;
+        lastZ = z;
+        diedSinceLastPosition = false;
     }
 
     private boolean guidanceAllowedByConfig() {
@@ -252,6 +286,7 @@ public final class ClientEvents {
         ticksSinceReset = 0;
         if (event.getOldPlayer().isDeadOrDying()) {
             pendingRespawnCheck = true;
+            diedSinceLastPosition = true;
         }
     }
 

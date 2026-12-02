@@ -31,6 +31,8 @@ public final class RouteHud {
     private static final double TURN_NOW = 3.0;
     /** Closer than this (horizontally), a pin far above or below gets a height hint instead of the turn text. */
     private static final double HEIGHT_HINT_RANGE = 16.0;
+    /** On a route to a portal, closer than this says "Walk into the portal". */
+    private static final double PORTAL_NEAR = 4.0;
 
     private RouteHud() {
     }
@@ -79,7 +81,9 @@ public final class RouteHud {
 
         int textX = left + 40;
         int maxText = WIDTH - 46;
-        String name = font.plainSubstrByWidth(pin.name(), maxText - 50);
+        String title = follower.route().viaPortal()
+                ? Component.translatable("hud.homebound.via_portal", pin.name()).getString() : pin.name();
+        String name = font.plainSubstrByWidth(title, maxText - 50);
         g.drawString(font, name, textX, TOP + 5, TEXT, false);
         String distance = Component.translatable("hud.homebound.blocks", Math.round(guidance.remaining())).getString();
         g.drawString(font, distance, left + WIDTH - 6 - font.width(distance), TOP + 5, TEXT, false);
@@ -88,6 +92,12 @@ public final class RouteHud {
     }
 
     private static Component nextStep(RouteFollower follower, Guidance guidance, double heightToPin) {
+        if (follower.route().viaPortal() && guidance.remaining() < PORTAL_NEAR) {
+            return Component.translatable("hud.homebound.enter_portal");
+        }
+        if (follower.route().viaPortal()) {
+            heightToPin = 0; // the pin is in another dimension; its height means nothing here
+        }
         if (guidance.remaining() < HEIGHT_HINT_RANGE && Math.abs(heightToPin) > NavSession.ARRIVAL_HEIGHT) {
             long blocks = Math.round(Math.abs(heightToPin));
             return Component.translatable(heightToPin < 0 ? "hud.homebound.below" : "hud.homebound.above", blocks);

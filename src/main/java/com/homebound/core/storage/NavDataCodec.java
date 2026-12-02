@@ -12,6 +12,7 @@ import com.homebound.core.model.ChunkKey;
 import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinType;
+import com.homebound.core.model.PortalLink;
 
 import java.util.Deque;
 import java.util.HashSet;
@@ -89,6 +90,21 @@ public final class NavDataCodec {
             explored.add(e.getKey(), list);
         }
         root.add("explored", explored);
+
+        JsonArray portals = new JsonArray();
+        for (PortalLink link : data.portals()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("from", link.fromDimension());
+            p.addProperty("fx", link.fromX());
+            p.addProperty("fy", link.fromY());
+            p.addProperty("fz", link.fromZ());
+            p.addProperty("to", link.toDimension());
+            p.addProperty("tx", link.toX());
+            p.addProperty("ty", link.toY());
+            p.addProperty("tz", link.toZ());
+            portals.add(p);
+        }
+        root.add("portals", portals);
         return compactNumberLists(GSON.toJson(root));
     }
 
@@ -224,6 +240,23 @@ public final class NavDataCodec {
                     } catch (RuntimeException ex) {
                         onSkipped.accept("explored." + e.getKey() + "[" + i + "] (" + ex + ")");
                     }
+                }
+            }
+        }
+
+        JsonElement portals = root.get("portals");
+        if (portals != null && !portals.isJsonArray()) {
+            onSkipped.accept("portals (not a list)");
+        } else if (portals != null) {
+            JsonArray list = portals.getAsJsonArray();
+            for (int i = 0; i < list.size(); i++) {
+                try {
+                    JsonObject p = list.get(i).getAsJsonObject();
+                    data.portals().add(new PortalLink(
+                            p.get("from").getAsString(), p.get("fx").getAsInt(), p.get("fy").getAsInt(), p.get("fz").getAsInt(),
+                            p.get("to").getAsString(), p.get("tx").getAsInt(), p.get("ty").getAsInt(), p.get("tz").getAsInt()));
+                } catch (RuntimeException ex) {
+                    onSkipped.accept("portals[" + i + "] (" + ex + ")");
                 }
             }
         }

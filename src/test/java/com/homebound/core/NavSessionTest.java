@@ -6,6 +6,7 @@ import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
 import com.homebound.core.route.Point;
 import com.homebound.core.route.Route;
+import com.homebound.core.route.TerrainGrid;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -227,5 +228,84 @@ class NavSessionTest {
 
         assertFalse(session.setGuidanceAllowed(true));
         assertNotNull(session.startRoute(route));
+    }
+
+    private static final String NETHER = "minecraft:the_nether";
+
+    @Test
+    void portalTripsAreRememberedOncePerPairOfPortals() {
+        assertTrue(session.recordPortal(OW, 100, 64, 0, NETHER, 12, 64, 0));
+        assertTrue(session.recordPortal(NETHER, 14, 64, 2, OW, 101, 64, 1), "the way back through the same portals");
+        assertEquals(1, session.data().portals().size(), "same pair, either direction: replaced, not added");
+        assertFalse(session.recordPortal(OW, 0, 64, 0, OW, 500, 64, 0), "same dimension is a teleport, not a portal");
+        assertTrue(session.recordPortal(OW, 900, 64, 0, NETHER, 112, 64, 0));
+        assertEquals(2, session.data().portals().size());
+        assertEquals(4, session.portalsIn(OW).size() + session.portalsIn(NETHER).size(), "both ends of both trips");
+        for (int i = 0; i < NavSession.MAX_PORTALS + 5; i++) {
+            session.recordPortal(OW, i * 1000, 64, 0, NETHER, i * 125, 64, 0);
+        }
+        assertEquals(NavSession.MAX_PORTALS, session.data().portals().size());
+    }
+
+    @Test
+    void aPinInAnotherDimensionIsReachedThroughAKnownPortal() {
+        Pin fortress = session.addCustomPin("Fortress", NETHER, 50, 64, 0, PinColors.RED);
+        Point start = new Point(0.5, 64, 0.5);
+        assertTrue(session.planRoute(fortress.id(), OW, start).isEmpty(), "no portal known yet");
+
+        session.recordPortal(OW, 100, 64, 0, NETHER, 12, 64, 0);
+        Route toPortal = session.planRoute(fortress.id(), OW, start).orElseThrow();
+        assertTrue(toPortal.viaPortal());
+        assertEquals(OW, toPortal.dimension());
+        assertEquals(100.5, toPortal.end().x(), 1e-9);
+
+        session.startRoute(toPortal);
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(100.5, 64, 0.5)),
+                "standing in the portal is not arriving");
+        assertNotNull(session.activeRoute());
+
+        assertEquals(NavSession.RouteUpdate.NEXT_LEG, session.updateRoute(NETHER, new Point(12.5, 64, 0.5)));
+        Route next = session.activeRoute().route();
+        assertFalse(next.viaPortal());
+        assertEquals(NETHER, next.dimension());
+        assertEquals(50.5, next.end().x(), 1e-9);
+        assertEquals(NavSession.RouteUpdate.ARRIVED, session.updateRoute(NETHER, new Point(50, 64, 0.5)));
+    }
+
+    @Test
+    void portalsWorkBothWaysAndTheShortestTotalWins() {
+        Pin home = session.addCustomPin("Base", OW, 1000, 64, 0, PinColors.RED);
+        session.recordPortal(OW, 0, 64, 0, NETHER, 0, 64, 0);       // near the player, far from the pin
+        session.recordPortal(OW, 990, 64, 0, NETHER, 124, 64, 0);   // a bit further, but right by the pin
+        Route route = session.planRoute(home.id(), NETHER, new Point(60.5, 64, 0.5)).orElseThrow();
+        assertTrue(route.viaPortal());
+        assertEquals(124.5, route.end().x(), 1e-9, "the portal that comes out next to the pin");
+    }
+
+    @Test
+    void otherDimensionsAreSearchedSeparately() {
+        session.addCustomPin("Farm", OW, 0, 64, 0, PinColors.RED);
+        session.addCustomPin("Fortress", NETHER, 0, 64, 0, PinColors.RED);
+        session.addCustomPin("Bastion farm", NETHER, 0, 64, 0, PinColors.RED);
+        assertEquals(2, session.searchPinsElsewhere(OW, "").size());
+        assertEquals(1, session.searchPinsElsewhere(OW, "FARM").size());
+        assertEquals("Farm", session.searchPinsElsewhere(NETHER, "farm").get(0).name());
+    }
+
+    @Test
+    void routesUseTheTerrainSourceWhenThereIsOne() {
+        Pin farm = session.addCustomPin("Farm", OW, 15, 64, 0, PinColors.RED);
+        session.setTerrainSource((dim, center) -> {
+            TerrainGrid grid = new TerrainGrid(-30, -30, 61);
+            for (int x = -30; x <= 30; x++) {
+                for (int z = -30; z <= 30; z++) {
+                    grid.set(x, z, 64, x == 0 && Math.abs(z) <= 10 ? TerrainGrid.BLOCKED : TerrainGrid.GROUND);
+                }
+            }
+            return grid;
+        });
+        Route route = session.planRoute(farm.id(), OW, new Point(-15.5, 64, 0.5)).orElseThrow();
+        assertTrue(route.points().size() > 2, "bent around the lava");
+        assertTrue(route.points().stream().anyMatch(p -> Math.abs(p.z()) > 10));
     }
 }

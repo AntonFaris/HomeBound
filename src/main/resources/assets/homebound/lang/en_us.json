@@ -26,6 +26,10 @@
   "screen.homebound.routing": "Routing to %s · %s blocks left",
   "screen.homebound.routing_elsewhere": "Routing to %s (another dimension)",
   "screen.homebound.route_cancelled": "Route cancelled",
+  "screen.homebound.selected_elsewhere": "%s · in %s",
+  "screen.homebound.preview_portal": "%s · %s blocks to your portal, then on from there",
+  "screen.homebound.routing_portal": "Routing to %s · %s blocks to the portal",
+  "screen.homebound.no_portal": "No known portal to %s yet: go through one once and it will be remembered",
   "screen.homebound.guidance_off": "%s · %s blocks away · directions are off in this world",
 
   "hud.homebound.blocks": "%s blocks",
@@ -36,12 +40,15 @@
   "hud.homebound.turn_right_now": "Turn right now",
   "hud.homebound.no_trail": "Straight line (no trail)",
   "hud.homebound.below": "Pin is %s blocks below you",
+  "hud.homebound.via_portal": "%s (via portal)",
+  "hud.homebound.enter_portal": "Walk into the portal",
   "hud.homebound.above": "Pin is %s blocks above you",
 
   "toast.homebound.rerouted": "Off route: rerouting",
   "toast.homebound.rerouted.detail": "New route from where you are",
   "toast.homebound.arrived": "You have arrived",
   "toast.homebound.resumed": "Route resumed",
+  "toast.homebound.next_leg": "Through the portal: on to",
   "toast.homebound.guidance_off": "Directions are off here",
   "toast.homebound.guidance_off.detail": "Set in homebound-client.toml",
 

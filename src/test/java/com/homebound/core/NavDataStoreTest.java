@@ -6,6 +6,7 @@ import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
+import com.homebound.core.model.PortalLink;
 import com.homebound.core.storage.NavDataStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,6 +32,7 @@ class NavDataStoreTest {
         data.pins().add(Pin.create(PinType.CUSTOM, "Mine \"entrance\" ✓", "minecraft:overworld", 1, 2, 3, PinColors.RED));
         data.setNextPinNumber(4);
         data.setActiveRoutePinId(data.pins().get(2).id());
+        data.portals().add(new PortalLink("minecraft:overworld", 100, 64, -5, "minecraft:the_nether", 12, 70, -1));
         data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(0, 64, 0, true));
         data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(10, 65, 0, false));
         return data;
@@ -52,6 +54,7 @@ class NavDataStoreTest {
         assertEquals(3, loaded.pins().size());
         assertEquals(4, loaded.nextPinNumber());
         assertEquals(original.activeRoutePinId(), loaded.activeRoutePinId());
+        assertEquals(original.portals(), loaded.portals());
         for (int i = 0; i < 3; i++) {
             Pin a = original.pins().get(i);
             Pin b = loaded.pins().get(i);

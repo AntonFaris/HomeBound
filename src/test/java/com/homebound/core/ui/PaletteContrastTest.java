@@ -40,6 +40,7 @@ class PaletteContrastTest {
         // Each marker has a dark edge and a bright body; one of them must contrast with each background.
         marker("trail dot", new int[]{EXPLORED}, TRAIL);                    // the trail is always on explored ground
         marker("pin", new int[]{EXPLORED}, OUTLINE);                        // pins can only be on explored ground
+        marker("portal", MAP_GROUND, OUTLINE, PORTAL);                      // portals the player used
         marker("player arrow", MAP_GROUND, OUTLINE, TEXT);
         marker("route on the map", MAP_GROUND, OUTLINE, ROUTE);
         marker("HUD arrow", surfaces(HUD_BG, ANY_WORLD), OUTLINE, ROUTE);

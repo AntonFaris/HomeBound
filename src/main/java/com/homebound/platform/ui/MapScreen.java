@@ -24,6 +24,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -155,7 +156,8 @@ public final class MapScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         String dim = currentDimension();
-        listed = session.searchPins(dim, searchText);
+        listed = new ArrayList<>(session.searchPins(dim, searchText));
+        listed.addAll(session.searchPinsElsewhere(dim, searchText)); // fix #11: other dimensions, below
         Pin selected = selectedPin();
         if (preview != null && (selected == null || !preview.pinId().equals(selected.id()))) {
             preview = null; // a different pin was selected
@@ -167,6 +169,7 @@ public final class MapScreen extends Screen {
         drawExplored(g, dim);
         drawTrail(g, dim);
         drawRoute(g, dim);
+        drawPortals(g, dim);
         Pin hovered = view.contains(mouseX, mouseY) ? pinAt(dim, mouseX, mouseY) : null;
         drawPins(g, dim, selected, hovered);
         drawPlayer(g);
@@ -275,6 +278,18 @@ public final class MapScreen extends Screen {
         }
     }
 
+    /** Fix #11: portals the player has used, as small purple squares. */
+    private void drawPortals(GuiGraphics g, String dim) {
+        for (Point p : session.portalsIn(dim)) {
+            int sx = (int) Math.floor(view.toScreenX(p.x()));
+            int sy = (int) Math.floor(view.toScreenY(p.z()));
+            if (view.contains(sx, sy)) {
+                g.fill(sx - 3, sy - 3, sx + 4, sy + 4, OUTLINE);
+                g.fill(sx - 2, sy - 2, sx + 3, sy + 3, Palette.PORTAL);
+            }
+        }
+    }
+
     /** The previewed route, or else the active route if it's in this dimension. */
     private void drawRoute(GuiGraphics g, String dim) {
         Route route = preview;
@@ -329,6 +344,9 @@ public final class MapScreen extends Screen {
         cancelRouteButton.visible = !previewing && destination != null && (selected == null || selectedIsDestination);
         editButton.visible = !previewing && selected != null;
 
+        if (previewing && preview.viaPortal()) {
+            return Component.translatable("screen.homebound.preview_portal", selected.name(), Math.round(preview.length()));
+        }
         if (previewing) {
             String key = preview.usesTrail() ? "screen.homebound.preview_trail" : "screen.homebound.preview_straight";
             return Component.translatable(key, selected.name(), Math.round(preview.length()));
@@ -339,7 +357,12 @@ public final class MapScreen extends Screen {
             }
             Guidance g = active.latest();
             long left = Math.round(g != null ? g.remaining() : active.route().length());
-            return Component.translatable("screen.homebound.routing", destination.name(), left);
+            String key = active.route().viaPortal() ? "screen.homebound.routing_portal" : "screen.homebound.routing";
+            return Component.translatable(key, destination.name(), left);
+        }
+        if (selected != null && !selected.dimension().equals(dim)) {
+            return Component.translatable("screen.homebound.selected_elsewhere", selected.name(),
+                    PinEditScreen.dimensionName(selected.dimension()));
         }
         if (selected != null && !session.guidanceAllowed()) {
             return Component.translatable("screen.homebound.guidance_off", selected.name(), Math.round(distanceTo(selected)));
@@ -421,8 +444,10 @@ public final class MapScreen extends Screen {
             }
             g.fill(6, y + 1, 14, y + 9, OUTLINE);
             g.fill(7, y + 2, 13, y + 8, pin.color());
-            String name = font.plainSubstrByWidth(pin.name(), PANEL_W - 24);
-            g.drawString(font, name, 18, y + 1, pin.stale() ? TEXT_DIM : TEXT, false);
+            boolean elsewhere = !pin.dimension().equals(currentDimension());
+            String label = elsewhere ? pin.name() + " · " + PinEditScreen.dimensionName(pin.dimension()) : pin.name();
+            String name = font.plainSubstrByWidth(label, PANEL_W - 24);
+            g.drawString(font, name, 18, y + 1, pin.stale() || elsewhere ? TEXT_DIM : TEXT, false);
         }
         if (listed.size() > rows) {
             String more = (listScroll + 1) + "-" + Math.min(listed.size(), listScroll + rows) + " / " + listed.size();
@@ -479,7 +504,9 @@ public final class MapScreen extends Screen {
             if (mouseY >= LIST_TOP - 1 && row < visibleRows() && index < listed.size()) {
                 Pin pin = listed.get(index);
                 selectedPinId = pin.id();
-                view.centerOn(pin.x() + 0.5, pin.z() + 0.5);
+                if (pin.dimension().equals(currentDimension())) {
+                    view.centerOn(pin.x() + 0.5, pin.z() + 0.5);
+                }
             }
             return true;
         }
@@ -600,6 +627,9 @@ public final class MapScreen extends Screen {
         }
         preview = session.planRoute(pin.id(), currentDimension(), new Point(player.getX(), player.getY(), player.getZ()))
                 .orElse(null);
+        if (preview == null && !pin.dimension().equals(currentDimension())) {
+            showStatus(Component.translatable("screen.homebound.no_portal", PinEditScreen.dimensionName(pin.dimension())));
+        }
     }
 
     /** Starts the previewed route and closes the map so the HUD is visible. */
@@ -650,7 +680,7 @@ public final class MapScreen extends Screen {
             return null;
         }
         Pin pin = session.findById(selectedPinId).orElse(null);
-        if (pin == null || !pin.dimension().equals(currentDimension())) {
+        if (pin == null) {
             selectedPinId = null;
             return null;
         }

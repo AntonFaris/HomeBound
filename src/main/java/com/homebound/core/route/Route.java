@@ -11,13 +11,26 @@ import java.util.List;
  * @param length     total horizontal walking distance in blocks
  * @param usesTrail  true if part of the route follows the player's breadcrumbs;
  *                   false means the straight-line fallback (no useful trail)
+ * @param viaPortal  true if this route ends at a portal the player used, because the pin is in another
+ *                   dimension (fix #11); after the player goes through, the next leg is planned
  */
-public record Route(String pinId, String dimension, List<Point> points, double length, boolean usesTrail) {
+public record Route(String pinId, String dimension, List<Point> points, double length, boolean usesTrail,
+                    boolean viaPortal) {
     public Route {
         points = List.copyOf(points);
         if (points.size() < 2) {
             throw new IllegalArgumentException("A route needs at least 2 points");
         }
+    }
+
+    /** A route that ends at the pin itself. */
+    public Route(String pinId, String dimension, List<Point> points, double length, boolean usesTrail) {
+        this(pinId, dimension, points, length, usesTrail, false);
+    }
+
+    /** The same route, marked as leading to a portal. */
+    public Route toPortal() {
+        return new Route(pinId, dimension, points, length, usesTrail, true);
     }
 
     public Point start() {

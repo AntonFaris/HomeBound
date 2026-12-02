@@ -16,6 +16,8 @@ public final class NavData {
     public static final int SCHEMA_VERSION = 1;
 
     private final List<Pin> pins = new ArrayList<>();
+    /** Portal trips the player made, newest last (fix #11). */
+    private final List<PortalLink> portals = new ArrayList<>();
     /** Dimension id -> checkpoints, oldest first. */
     private final Map<String, Deque<Breadcrumb>> breadcrumbs = new LinkedHashMap<>();
     /** Dimension id -> explored chunks, packed with {@link ChunkKey}. */
@@ -29,6 +31,10 @@ public final class NavData {
 
     public List<Pin> pins() {
         return pins;
+    }
+
+    public List<PortalLink> portals() {
+        return portals;
     }
 
     /** Read-only lookup that doesn't create an entry for an unvisited dimension. */
