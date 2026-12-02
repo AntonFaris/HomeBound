@@ -141,6 +141,21 @@ class NavDataStoreTest {
     }
 
     @Test
+    void pinsThatAreNotAListAreSkippedButBreadcrumbsLoad() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        Files.writeString(file, """
+                { "version": 1, "pins": "oops",
+                  "breadcrumbs": { "minecraft:overworld": [ [0, 64, 0, 1] ] } }
+                """);
+        NavData loaded;
+        try (NavDataStore store = new NavDataStore(file)) {
+            loaded = store.load();
+        }
+        assertTrue(loaded.pins().isEmpty());
+        assertEquals(1, loaded.breadcrumbs("minecraft:overworld").size());
+    }
+
+    @Test
     void cleanFileMakesNoCorruptCopy() throws Exception {
         Path file = dir.resolve("nav_data.json");
         try (NavDataStore store = new NavDataStore(file)) {

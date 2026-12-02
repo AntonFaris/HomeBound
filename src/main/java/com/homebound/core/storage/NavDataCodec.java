@@ -69,12 +69,6 @@ public final class NavDataCodec {
         return GSON.toJson(root);
     }
 
-    /** @throws JsonParseException if the text is not a valid nav_data.json */
-    public static NavData fromJson(String json) {
-        return fromJson(json, problem -> {
-        });
-    }
-
     /**
      * Parses nav_data.json. A broken pin or breadcrumb is skipped (and reported to {@code onSkipped})
      * instead of failing the whole file, so one bad entry can't wipe out every other pin.
@@ -113,8 +107,11 @@ public final class NavDataCodec {
             onSkipped.accept("nextPinNumber (" + e + ")");
         }
 
-        JsonArray pins = arrayOrSkip(root, "pins", onSkipped);
-        if (pins != null) {
+        JsonElement pinsElement = root.get("pins");
+        if (pinsElement != null && !pinsElement.isJsonArray()) {
+            onSkipped.accept("pins (not a list)");
+        } else if (pinsElement != null) {
+            JsonArray pins = pinsElement.getAsJsonArray();
             Set<String> seenIds = new HashSet<>();
             boolean seenOrigin = false;
             boolean seenHome = false;
@@ -162,18 +159,6 @@ public final class NavDataCodec {
             }
         }
         return data;
-    }
-
-    private static JsonArray arrayOrSkip(JsonObject root, String key, Consumer<String> onSkipped) {
-        JsonElement el = root.get(key);
-        if (el == null) {
-            return null;
-        }
-        if (!el.isJsonArray()) {
-            onSkipped.accept(key + " (not a list)");
-            return null;
-        }
-        return el.getAsJsonArray();
     }
 
     private static Pin readPin(JsonObject p) {
