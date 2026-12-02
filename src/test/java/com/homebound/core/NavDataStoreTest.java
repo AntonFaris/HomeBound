@@ -99,16 +99,61 @@ class NavDataStoreTest {
     }
 
     @Test
-    void structurallyWrongFileWithNoBackupStartsFresh() throws Exception {
+    void notAnObjectWithNoBackupStartsFresh() throws Exception {
         Path file = dir.resolve("nav_data.json");
-        Files.writeString(file, "{\"pins\": [ {\"id\": \"x\", \"type\": \"NOT_A_TYPE\"} ]}");
+        Files.writeString(file, "[1, 2, 3]");
         try (NavDataStore store = new NavDataStore(file)) {
             assertTrue(store.load().pins().isEmpty());
         }
     }
 
     @Test
-    void noTempFileLeftBehind() throws Exception {
+    void oneBrokenPinIsSkippedAndTheRestAreKept() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        Files.writeString(file, """
+                { "version": 1,
+                  "pins": [
+                    { "id": "a", "type": "WORLD_ORIGIN", "name": "World Origin", "dimension": "minecraft:overworld",
+                      "x": 1, "y": 64, "z": 2, "color": "#FF42D4F4" },
+                    { "id": "b", "type": "NOT_A_TYPE" },
+                    { "id": "c", "type": "CUSTOM", "name": "Farm", "dimension": "minecraft:overworld",
+                      "x": 5, "y": 64, "z": 5, "color": "#FFE6194B" },
+                    { "id": "d", "type": "WORLD_ORIGIN", "name": "Second origin", "dimension": "minecraft:overworld",
+                      "x": 9, "y": 64, "z": 9, "color": "#FF42D4F4" }
+                  ],
+                  "breadcrumbs": { "minecraft:overworld": [ [0, 64, 0, 1], "oops", [10, 64, 0, 0] ] } }
+                """);
+
+        NavData loaded;
+        try (NavDataStore store = new NavDataStore(file)) {
+            loaded = store.load();
+        }
+        assertEquals(2, loaded.pins().size(), "bad type and duplicate origin skipped");
+        assertEquals("a", loaded.pins().get(0).id());
+        assertEquals("c", loaded.pins().get(1).id());
+        assertEquals(2, loaded.breadcrumbs("minecraft:overworld").size());
+
+        assertTrue(Files.exists(file), "a partly broken file is loaded in place, not quarantined");
+        try (Stream<Path> files = Files.list(dir)) {
+            assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("nav_data.json.corrupt-")),
+                    "original kept so skipped entries can be recovered");
+        }
+    }
+
+    @Test
+    void cleanFileMakesNoCorruptCopy() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        try (NavDataStore store = new NavDataStore(file)) {
+            store.saveSync(sample());
+            store.load();
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            assertFalse(files.anyMatch(p -> p.getFileName().toString().contains(".corrupt-")));
+        }
+    }
+
+    @Test
+    void noTempFileLeftBehind() {
         Path file = dir.resolve("nav_data.json");
         try (NavDataStore store = new NavDataStore(file)) {
             store.saveAsync(sample());

@@ -13,8 +13,11 @@ import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinType;
 
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Converts {@link NavData} to and from the nav_data.json format (schema v1).
@@ -68,6 +71,18 @@ public final class NavDataCodec {
 
     /** @throws JsonParseException if the text is not a valid nav_data.json */
     public static NavData fromJson(String json) {
+        return fromJson(json, problem -> {
+        });
+    }
+
+    /**
+     * Parses nav_data.json. A broken pin or breadcrumb is skipped (and reported to {@code onSkipped})
+     * instead of failing the whole file, so one bad entry can't wipe out every other pin.
+     *
+     * @throws JsonParseException only if the file as a whole is unusable (not JSON, not an object,
+     *                            or written by a newer schema)
+     */
+    public static NavData fromJson(String json, Consumer<String> onSkipped) {
         JsonElement parsed;
         try {
             parsed = JsonParser.parseString(json);
@@ -78,40 +93,87 @@ public final class NavDataCodec {
             throw new JsonParseException("Root is not an object");
         }
         JsonObject root = parsed.getAsJsonObject();
-        try {
-            int version = root.has("version") ? root.get("version").getAsInt() : NavData.SCHEMA_VERSION;
-            if (version > NavData.SCHEMA_VERSION) {
-                throw new JsonParseException("nav_data.json is from a newer HomeBound (schema " + version + ")");
-            }
 
-            NavData data = new NavData();
+        int version;
+        try {
+            version = root.has("version") ? root.get("version").getAsInt() : NavData.SCHEMA_VERSION;
+        } catch (RuntimeException e) {
+            throw new JsonParseException("Invalid \"version\": " + e, e);
+        }
+        if (version > NavData.SCHEMA_VERSION) {
+            throw new JsonParseException("nav_data.json is from a newer HomeBound (schema " + version + ")");
+        }
+
+        NavData data = new NavData();
+        try {
             if (root.has("nextPinNumber")) {
                 data.setNextPinNumber(root.get("nextPinNumber").getAsInt());
             }
+        } catch (RuntimeException e) {
+            onSkipped.accept("nextPinNumber (" + e + ")");
+        }
 
-            if (root.has("pins")) {
-                for (JsonElement el : root.getAsJsonArray("pins")) {
-                    data.pins().add(readPin(el.getAsJsonObject()));
+        JsonArray pins = arrayOrSkip(root, "pins", onSkipped);
+        if (pins != null) {
+            Set<String> seenIds = new HashSet<>();
+            boolean seenOrigin = false;
+            boolean seenHome = false;
+            for (int i = 0; i < pins.size(); i++) {
+                Pin pin;
+                try {
+                    pin = readPin(pins.get(i).getAsJsonObject());
+                } catch (RuntimeException e) {
+                    onSkipped.accept("pins[" + i + "] (" + e + ")");
+                    continue;
                 }
+                boolean duplicate = !seenIds.add(pin.id())
+                        || (pin.type() == PinType.WORLD_ORIGIN && seenOrigin)
+                        || (pin.type() == PinType.HOME_RESPAWN && seenHome);
+                if (duplicate) {
+                    onSkipped.accept("pins[" + i + "] (duplicate " + pin.type() + " / id " + pin.id() + ")");
+                    continue;
+                }
+                seenOrigin |= pin.type() == PinType.WORLD_ORIGIN;
+                seenHome |= pin.type() == PinType.HOME_RESPAWN;
+                data.pins().add(pin);
             }
+        }
 
-            if (root.has("breadcrumbs")) {
-                for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("breadcrumbs").entrySet()) {
-                    Deque<Breadcrumb> list = data.breadcrumbs(e.getKey());
-                    for (JsonElement el : e.getValue().getAsJsonArray()) {
-                        JsonArray a = el.getAsJsonArray();
+        JsonElement crumbs = root.get("breadcrumbs");
+        if (crumbs != null && !crumbs.isJsonObject()) {
+            onSkipped.accept("breadcrumbs (not an object)");
+        } else if (crumbs != null) {
+            for (Map.Entry<String, JsonElement> e : crumbs.getAsJsonObject().entrySet()) {
+                if (!e.getValue().isJsonArray()) {
+                    onSkipped.accept("breadcrumbs." + e.getKey() + " (not a list)");
+                    continue;
+                }
+                JsonArray points = e.getValue().getAsJsonArray();
+                Deque<Breadcrumb> list = data.breadcrumbs(e.getKey());
+                for (int i = 0; i < points.size(); i++) {
+                    try {
+                        JsonArray a = points.get(i).getAsJsonArray();
                         list.addLast(new Breadcrumb(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt(),
                                 a.size() > 3 && a.get(3).getAsInt() != 0));
+                    } catch (RuntimeException ex) {
+                        onSkipped.accept("breadcrumbs." + e.getKey() + "[" + i + "] (" + ex + ")");
                     }
                 }
             }
-            return data;
-        } catch (JsonParseException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            // ClassCastException, IllegalStateException, NPE, IllegalArgumentException from bad field values
-            throw new JsonParseException("Invalid nav_data.json structure: " + e, e);
         }
+        return data;
+    }
+
+    private static JsonArray arrayOrSkip(JsonObject root, String key, Consumer<String> onSkipped) {
+        JsonElement el = root.get(key);
+        if (el == null) {
+            return null;
+        }
+        if (!el.isJsonArray()) {
+            onSkipped.accept(key + " (not a list)");
+            return null;
+        }
+        return el.getAsJsonArray();
     }
 
     private static Pin readPin(JsonObject p) {

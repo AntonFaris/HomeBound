@@ -27,7 +27,7 @@ final class StorageLocator {
             return singleplayer.getWorldPath(LevelResource.ROOT).resolve("homebound").resolve(FILE_NAME).normalize();
         }
         ServerData server = mc.getCurrentServer();
-        String folder = server != null && server.ip != null && !server.ip.isBlank() ? sanitize(server.ip) : "unknown";
+        String folder = server != null && !server.ip.isBlank() ? sanitize(server.ip) : "unknown";
         return mc.gameDirectory.toPath().resolve("homebound").resolve("servers").resolve(folder).resolve(FILE_NAME);
     }
 

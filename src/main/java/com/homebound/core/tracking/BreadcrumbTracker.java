@@ -77,8 +77,8 @@ public final class BreadcrumbTracker {
                 trail.pollFirst();
             }
             // The new oldest point has nothing before it any more, so it starts a segment.
-            Breadcrumb head = trail.pollFirst();
-            trail.addFirst(head.asSegmentStart());
+            // Never empty here: we only trim down to max >= 1.
+            trail.addFirst(trail.removeFirst().asSegmentStart());
         }
     }
 

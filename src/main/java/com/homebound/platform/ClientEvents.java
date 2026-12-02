@@ -6,6 +6,8 @@ import com.homebound.core.NavSession;
 import com.homebound.core.model.NavData;
 import com.homebound.core.storage.NavDataStore;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -22,9 +24,9 @@ import java.nio.file.Path;
  */
 public final class ClientEvents {
     /** Wait this long after joining before reading the world spawn (the spawn packet comes after login). */
-    private static final int ORIGIN_DELAY_TICKS = 20;
-    /** Wait this long after a respawn for the server to place the player before checking the Home pin. */
-    private static final int RESPAWN_CHECK_DELAY_TICKS = 10;
+    private static final int SETTLE_TICKS = 20;
+    /** If the server never sends a real spawn point, accept whatever we have after this long (60 s). */
+    private static final int ORIGIN_TIMEOUT_TICKS = 1200;
     private static final long BREADCRUMB_SAVE_INTERVAL_MS = 30_000;
 
     private static ClientEvents instance;
@@ -33,8 +35,10 @@ public final class ClientEvents {
     private NavDataStore store;
     private NavSession session;
     private int ticksSinceLogin;
+    /** Ticks since the last login or respawn / dimension change; see {@link #isSettled}. */
+    private int ticksSinceReset;
     private boolean originChecked;
-    private int respawnCheckIn = -1;
+    private boolean pendingRespawnCheck;
     private boolean breadcrumbsDirty;
     private long lastBreadcrumbSave;
 
@@ -48,7 +52,8 @@ public final class ClientEvents {
         }
     }
 
-    /** The current world's session, or null when not in a world. For the Phase 2+ UI. */
+    /** The current world's session, or null when not in a world. Used by the Phase 2 map screen and HUD. */
+    @SuppressWarnings("unused")
     public static NavSession session() {
         return instance == null ? null : instance.session;
     }
@@ -66,8 +71,9 @@ public final class ClientEvents {
                     HomeBoundConfig.BREADCRUMB_CAP::get,
                     () -> newStore.saveAsync(data));
             ticksSinceLogin = 0;
+            ticksSinceReset = 0;
             originChecked = false;
-            respawnCheckIn = -1;
+            pendingRespawnCheck = false;
             breadcrumbsDirty = false;
             lastBreadcrumbSave = System.currentTimeMillis();
             spawnDetector.reset();
@@ -91,26 +97,27 @@ public final class ClientEvents {
         }
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.level == null) {
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
             return;
         }
         try {
             ticksSinceLogin++;
-            if (!originChecked && ticksSinceLogin >= ORIGIN_DELAY_TICKS) {
-                originChecked = true;
-                var spawn = mc.level.getLevelData();
-                if (session.ensureWorldOrigin(spawn.getXSpawn(), spawn.getYSpawn(), spawn.getZSpawn())) {
-                    HomeBound.LOGGER.info("Saved World Origin at {}, {}, {}", spawn.getXSpawn(), spawn.getYSpawn(), spawn.getZSpawn());
+            ticksSinceReset++;
+            if (isSettled(mc, player)) {
+                if (!originChecked) {
+                    checkWorldOrigin(level);
                 }
-            }
 
-            String dimension = mc.level.dimension().location().toString();
-            if (session.tracker().onPosition(dimension, player.getX(), player.getY(), player.getZ())) {
-                breadcrumbsDirty = true;
-            }
+                String dimension = level.dimension().location().toString();
+                if (session.tracker().onPosition(dimension, player.getX(), player.getY(), player.getZ())) {
+                    breadcrumbsDirty = true;
+                }
 
-            if (respawnCheckIn >= 0 && respawnCheckIn-- == 0) {
-                session.checkHomeAfterRespawn(dimension, player.getX(), player.getZ());
+                if (pendingRespawnCheck) {
+                    pendingRespawnCheck = false;
+                    session.checkHomeAfterRespawn(dimension, player.getX(), player.getZ());
+                }
             }
 
             long now = System.currentTimeMillis();
@@ -129,9 +136,36 @@ public final class ClientEvents {
             return;
         }
         session.tracker().breakSegment();
-        LocalPlayer old = event.getOldPlayer();
-        if (old != null && old.isDeadOrDying()) {
-            respawnCheckIn = RESPAWN_CHECK_DELAY_TICKS;
+        ticksSinceReset = 0;
+        if (event.getOldPlayer().isDeadOrDying()) {
+            pendingRespawnCheck = true;
+        }
+    }
+
+    /**
+     * After login, respawn or a dimension change the client briefly holds the player at a
+     * placeholder position until the server sends the real one. Nothing is tracked or checked
+     * until the player has actually been placed.
+     */
+    private boolean isSettled(Minecraft mc, LocalPlayer player) {
+        return ticksSinceReset >= SETTLE_TICKS
+                && !(mc.screen instanceof ReceivingLevelScreen)
+                && !(player.getX() == 0.0 && player.getY() == 0.0 && player.getZ() == 0.0);
+    }
+
+    /** FR-02. The spawn point defaults to 0, 0, 0 until the server sends it, so wait for a real one. */
+    private void checkWorldOrigin(ClientLevel level) {
+        var spawn = level.getLevelData();
+        int x = spawn.getXSpawn();
+        int y = spawn.getYSpawn();
+        int z = spawn.getZSpawn();
+        boolean looksUnset = x == 0 && y == 0 && z == 0;
+        if (looksUnset && ticksSinceLogin < ORIGIN_TIMEOUT_TICKS) {
+            return; // try again next tick
+        }
+        originChecked = true;
+        if (session.ensureWorldOrigin(x, y, z)) {
+            HomeBound.LOGGER.info("Saved World Origin at {}, {}, {}", x, y, z);
         }
     }
 

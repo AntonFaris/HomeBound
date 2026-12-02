@@ -14,15 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NavSessionTest {
     private static final String OW = "minecraft:overworld";
 
-    private NavData data;
     private NavSession session;
     private int saves;
 
     @BeforeEach
     void setUp() {
-        data = new NavData();
         saves = 0;
-        session = new NavSession(data, () -> 10, () -> 2000, () -> saves++);
+        session = new NavSession(new NavData(), () -> 10, () -> 2000, () -> saves++);
     }
 
     @Test

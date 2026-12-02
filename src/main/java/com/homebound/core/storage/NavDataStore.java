@@ -10,6 +10,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -56,7 +58,7 @@ public final class NavDataStore implements AutoCloseable {
             } catch (Exception e) {
                 Path quarantined = sibling(".corrupt-" + System.currentTimeMillis());
                 LOGGER.warn("{} is unreadable ({}); moving it to {} and trying the backup",
-                        file, e.toString(), quarantined.getFileName());
+                        file, e, quarantined.getFileName());
                 try {
                     Files.move(file, quarantined, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException moveError) {
@@ -113,8 +115,24 @@ public final class NavDataStore implements AutoCloseable {
         }
     }
 
-    private static NavData read(Path path) throws IOException {
-        return NavDataCodec.fromJson(Files.readString(path, StandardCharsets.UTF_8));
+    /**
+     * Reads one file. If some entries had to be skipped, a copy of the original is kept as
+     * {@code .corrupt-<time>} so the skipped data can still be recovered by hand.
+     */
+    private NavData read(Path path) throws IOException {
+        List<String> skipped = new ArrayList<>();
+        NavData data = NavDataCodec.fromJson(Files.readString(path, StandardCharsets.UTF_8), skipped::add);
+        if (!skipped.isEmpty()) {
+            Path copy = sibling(".corrupt-" + System.currentTimeMillis());
+            LOGGER.warn("Skipped {} broken entr{} in {}: {}. Original kept as {}",
+                    skipped.size(), skipped.size() == 1 ? "y" : "ies", path.getFileName(), skipped, copy.getFileName());
+            try {
+                Files.copy(path, copy, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                LOGGER.warn("Could not keep a copy of {}", path.getFileName(), e);
+            }
+        }
+        return data;
     }
 
     private synchronized void write(String json) {
