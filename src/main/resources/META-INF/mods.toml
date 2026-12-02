@@ -1,13 +1,25 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
+issueTrackerURL="https://github.com/AntonFaris/HomeBound/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
-description='''${mod_description}'''
+displayURL="https://github.com/AntonFaris/HomeBound"
+credits="CSCI 380, Group 12"
+description='''${mod_description}
+
+ • Press M for a map of everywhere you've explored, colored by terrain
+ • World Origin and Home / Respawn are pinned for you; add your own named, colored pins
+ • Pick a pin, press Route, then Start: an arrow, distance and turns appear on screen
+ • A line on the ground and beams over nearby pins show the way
+ • Follows your own trail, avoids lava and cliffs, and goes through portals you've used
+ • Client-side only: no server mod, no cheats, works anywhere
+
+Settings: open the map and press Settings, or use the Config button here.'''
 # client-only, servers don't need it installed
 displayTest="IGNORE_ALL_VERSION"
 
