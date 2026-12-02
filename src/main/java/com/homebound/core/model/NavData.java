@@ -2,10 +2,13 @@ package com.homebound.core.model;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Everything HomeBound stores for one world / server. Serialized to nav_data.json. */
 public final class NavData {
@@ -14,11 +17,37 @@ public final class NavData {
     private final List<Pin> pins = new ArrayList<>();
     /** Dimension id -> checkpoints, oldest first. */
     private final Map<String, Deque<Breadcrumb>> breadcrumbs = new LinkedHashMap<>();
+    /** Dimension id -> explored chunks, packed with {@link ChunkKey}. */
+    private final Map<String, Set<Long>> explored = new LinkedHashMap<>();
     /** Next number for the "Saved Pin N" default name. */
     private int nextPinNumber = 1;
 
     public List<Pin> pins() {
         return pins;
+    }
+
+    /** Read-only lookup that doesn't create an entry for an unvisited dimension. */
+    public Collection<Breadcrumb> breadcrumbsOrEmpty(String dimension) {
+        Deque<Breadcrumb> trail = breadcrumbs.get(dimension);
+        return trail == null ? List.of() : trail;
+    }
+
+    public Map<String, Set<Long>> explored() {
+        return explored;
+    }
+
+    /** The explored chunks of a dimension, created on first use. */
+    public Set<Long> explored(String dimension) {
+        return explored.computeIfAbsent(dimension, d -> new HashSet<>());
+    }
+
+    /** Read-only lookup that doesn't create an entry for an unvisited dimension. */
+    public Set<Long> exploredOrEmpty(String dimension) {
+        return explored.getOrDefault(dimension, Set.of());
+    }
+
+    public boolean isExplored(String dimension, int chunkX, int chunkZ) {
+        return exploredOrEmpty(dimension).contains(ChunkKey.pack(chunkX, chunkZ));
     }
 
     public Map<String, Deque<Breadcrumb>> breadcrumbs() {
