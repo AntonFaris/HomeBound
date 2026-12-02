@@ -5,9 +5,11 @@ import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
 import com.homebound.core.tracking.BreadcrumbTracker;
+import com.homebound.core.tracking.ExplorationTracker;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.IntSupplier;
 
@@ -25,11 +27,14 @@ public final class NavSession {
 
     private final NavData data;
     private final BreadcrumbTracker tracker;
+    private final ExplorationTracker exploration;
     private final Runnable onPinsChanged;
 
-    public NavSession(NavData data, IntSupplier breadcrumbSpacing, IntSupplier breadcrumbCap, Runnable onPinsChanged) {
+    public NavSession(NavData data, IntSupplier breadcrumbSpacing, IntSupplier breadcrumbCap,
+                      IntSupplier exploreRadius, Runnable onPinsChanged) {
         this.data = data;
         this.tracker = new BreadcrumbTracker(data, breadcrumbSpacing, breadcrumbCap);
+        this.exploration = new ExplorationTracker(data, exploreRadius);
         this.onPinsChanged = onPinsChanged;
     }
 
@@ -41,8 +46,36 @@ public final class NavSession {
         return tracker;
     }
 
+    public ExplorationTracker exploration() {
+        return exploration;
+    }
+
     public List<Pin> pins() {
         return Collections.unmodifiableList(data.pins());
+    }
+
+    /** Pins in one dimension, in saved order (World Origin and Home / Respawn come first). */
+    public List<Pin> pinsIn(String dimension) {
+        return data.pins().stream().filter(p -> p.dimension().equals(dimension)).toList();
+    }
+
+    /** Pins in one dimension whose name contains {@code query} (case-insensitive). Blank matches all. */
+    public List<Pin> searchPins(String dimension, String query) {
+        String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        return data.pins().stream()
+                .filter(p -> p.dimension().equals(dimension))
+                .filter(p -> q.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(q))
+                .toList();
+    }
+
+    /** The color a new custom pin starts with: cycles through the swatches. */
+    public int suggestedColor() {
+        return PinColors.SWATCHES.get((data.nextPinNumber() - 1) % PinColors.SWATCHES.size());
+    }
+
+    /** The name a new custom pin gets if the player leaves it blank. */
+    public String suggestedName() {
+        return "Saved Pin " + data.nextPinNumber();
     }
 
     public Optional<Pin> find(PinType type) {
@@ -106,7 +139,7 @@ public final class NavSession {
 
     /** FR-03: adds a custom pin; a blank name becomes "Saved Pin N". */
     public Pin addCustomPin(String name, String dimension, int x, int y, int z, int color) {
-        String finalName = name == null || name.isBlank() ? "Saved Pin " + data.nextPinNumber() : name.strip();
+        String finalName = name == null || name.isBlank() ? suggestedName() : name.strip();
         data.setNextPinNumber(data.nextPinNumber() + 1);
         Pin pin = Pin.create(PinType.CUSTOM, finalName, dimension, x, y, z, color);
         data.pins().add(pin);
