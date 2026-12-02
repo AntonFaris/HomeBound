@@ -5,6 +5,7 @@ import com.homebound.config.HomeBoundConfig;
 import com.homebound.core.NavSession;
 import com.homebound.core.model.NavData;
 import com.homebound.core.storage.NavDataStore;
+import com.homebound.platform.ui.MapScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,6 +15,7 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.nio.file.Path;
@@ -27,7 +29,8 @@ public final class ClientEvents {
     private static final int SETTLE_TICKS = 20;
     /** If the server never sends a real spawn point, accept whatever we have after this long (60 s). */
     private static final int ORIGIN_TIMEOUT_TICKS = 1200;
-    private static final long BREADCRUMB_SAVE_INTERVAL_MS = 30_000;
+    /** Breadcrumbs and explored chunks are saved at most this often (pin changes are saved immediately). */
+    private static final long TRACKING_SAVE_INTERVAL_MS = 30_000;
 
     private static ClientEvents instance;
 
@@ -39,23 +42,18 @@ public final class ClientEvents {
     private int ticksSinceReset;
     private boolean originChecked;
     private boolean pendingRespawnCheck;
-    private boolean breadcrumbsDirty;
-    private long lastBreadcrumbSave;
+    private boolean trackingDirty;
+    private long lastTrackingSave;
 
     private ClientEvents() {
     }
 
-    public static void init() {
+    public static void init(IEventBus modBus) {
         if (instance == null) {
             instance = new ClientEvents();
             MinecraftForge.EVENT_BUS.register(instance);
+            modBus.addListener(KeyBindings::onRegister);
         }
-    }
-
-    /** The current world's session, or null when not in a world. Used by the Phase 2 map screen and HUD. */
-    @SuppressWarnings("unused")
-    public static NavSession session() {
-        return instance == null ? null : instance.session;
     }
 
     @SubscribeEvent
@@ -69,13 +67,14 @@ public final class ClientEvents {
             session = new NavSession(data,
                     HomeBoundConfig.BREADCRUMB_SPACING::get,
                     HomeBoundConfig.BREADCRUMB_CAP::get,
+                    HomeBoundConfig.EXPLORE_RADIUS::get,
                     () -> newStore.saveAsync(data));
             ticksSinceLogin = 0;
             ticksSinceReset = 0;
             originChecked = false;
             pendingRespawnCheck = false;
-            breadcrumbsDirty = false;
-            lastBreadcrumbSave = System.currentTimeMillis();
+            trackingDirty = false;
+            lastTrackingSave = System.currentTimeMillis();
             spawnDetector.reset();
             HomeBound.LOGGER.info("HomeBound data: {} ({} pins)", file, data.pins().size());
         } catch (Exception e) {
@@ -102,6 +101,12 @@ public final class ClientEvents {
             return;
         }
         try {
+            while (KeyBindings.OPEN_MAP.consumeClick()) {
+                if (mc.screen == null) {
+                    mc.setScreen(new MapScreen(session));
+                }
+            }
+
             ticksSinceLogin++;
             ticksSinceReset++;
             if (isSettled(mc, player)) {
@@ -111,7 +116,10 @@ public final class ClientEvents {
 
                 String dimension = level.dimension().location().toString();
                 if (session.tracker().onPosition(dimension, player.getX(), player.getY(), player.getZ())) {
-                    breadcrumbsDirty = true;
+                    trackingDirty = true;
+                }
+                if (session.exploration().onPosition(dimension, player.getX(), player.getZ())) {
+                    trackingDirty = true;
                 }
 
                 if (pendingRespawnCheck) {
@@ -121,7 +129,7 @@ public final class ClientEvents {
             }
 
             long now = System.currentTimeMillis();
-            if (breadcrumbsDirty && now - lastBreadcrumbSave >= BREADCRUMB_SAVE_INTERVAL_MS) {
+            if (trackingDirty && now - lastTrackingSave >= TRACKING_SAVE_INTERVAL_MS) {
                 saveNow(now);
             }
         } catch (Exception e) {
@@ -199,8 +207,8 @@ public final class ClientEvents {
 
     private void saveNow(long now) {
         store.saveAsync(session.data());
-        breadcrumbsDirty = false;
-        lastBreadcrumbSave = now;
+        trackingDirty = false;
+        lastTrackingSave = now;
     }
 
     private void closeSession() {

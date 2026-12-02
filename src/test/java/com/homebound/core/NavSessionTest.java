@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NavSessionTest {
@@ -20,7 +21,7 @@ class NavSessionTest {
     @BeforeEach
     void setUp() {
         saves = 0;
-        session = new NavSession(new NavData(), () -> 10, () -> 2000, () -> saves++);
+        session = new NavSession(new NavData(), () -> 10, () -> 2000, () -> 4, () -> saves++);
     }
 
     @Test
@@ -86,5 +87,28 @@ class NavSessionTest {
         assertEquals("Farm", a.name());
         assertTrue(session.removePin(b.id()));
         assertEquals(2, session.pins().size());
+    }
+
+    @Test
+    void searchFiltersByDimensionAndNameIgnoringCase() {
+        session.ensureWorldOrigin(0, 64, 0);
+        session.addCustomPin("Village", OW, 1, 2, 3, PinColors.RED);
+        session.addCustomPin("Iron Farm", OW, 1, 2, 3, PinColors.RED);
+        session.addCustomPin("Fortress", "minecraft:the_nether", 1, 2, 3, PinColors.RED);
+
+        assertEquals(3, session.searchPins(OW, "").size(), "blank matches every overworld pin");
+        assertEquals(1, session.searchPins(OW, "  vILL ").size());
+        assertEquals("World Origin", session.searchPins(OW, "origin").get(0).name());
+        assertEquals(0, session.searchPins(OW, "fortress").size(), "other dimensions are hidden");
+        assertEquals(1, session.pinsIn("minecraft:the_nether").size());
+    }
+
+    @Test
+    void suggestedNameAndColorAdvanceWithEachPin() {
+        assertEquals("Saved Pin 1", session.suggestedName());
+        int first = session.suggestedColor();
+        session.addCustomPin("", OW, 0, 0, 0, first);
+        assertEquals("Saved Pin 2", session.suggestedName());
+        assertNotEquals(first, session.suggestedColor());
     }
 }

@@ -1,0 +1,28 @@
+{
+  "key.categories.homebound": "HomeBound",
+  "key.homebound.open_map": "Open Map",
+
+  "screen.homebound.map": "HomeBound Map",
+  "screen.homebound.search": "Search pins...",
+  "screen.homebound.pins": "Pins (%s)",
+  "screen.homebound.no_pins": "No pins here yet",
+  "screen.homebound.no_matches": "No matching pins",
+  "screen.homebound.zoom_in": "Zoom in",
+  "screen.homebound.zoom_out": "Zoom out",
+  "screen.homebound.recenter": "Recenter",
+  "screen.homebound.pin_here": "Pin Here",
+  "screen.homebound.pin_here.tooltip": "Drop a pin where you are standing",
+  "screen.homebound.edit_pin": "Edit Pin",
+  "screen.homebound.hint": "Drag to move · Scroll to zoom · Right-click explored ground to add a pin",
+  "screen.homebound.unexplored": "You can only drop pins on explored ground",
+  "screen.homebound.distance": "%s blocks away",
+  "screen.homebound.stale": "Bed / anchor missing",
+
+  "screen.homebound.new_pin": "New Pin",
+  "screen.homebound.name": "Name",
+  "screen.homebound.color": "Color",
+  "screen.homebound.save": "Save",
+  "screen.homebound.delete": "Delete",
+  "screen.homebound.locked_name": "This pin's name can't be changed",
+  "screen.homebound.locked_delete": "World Origin and Home / Respawn can't be deleted"
+}

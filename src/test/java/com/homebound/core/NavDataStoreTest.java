@@ -1,6 +1,7 @@
 package com.homebound.core;
 
 import com.homebound.core.model.Breadcrumb;
+import com.homebound.core.model.ChunkKey;
 import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
@@ -65,6 +66,33 @@ class NavDataStoreTest {
         }
         assertEquals(2, loaded.breadcrumbs("minecraft:overworld").size());
         assertEquals(new Breadcrumb(10, 65, 0, false), loaded.breadcrumbs("minecraft:overworld").peekLast());
+    }
+
+    @Test
+    void exploredChunksRoundTripAndNumberListsStayOnOneLine() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        NavData data = sample();
+        data.pins().add(Pin.create(PinType.CUSTOM, "Base [1,2]", "minecraft:overworld", 0, 0, 0, PinColors.RED));
+        data.explored("minecraft:overworld").add(ChunkKey.pack(-3, 7));
+        data.explored("minecraft:overworld").add(ChunkKey.pack(0, 0));
+        data.explored("minecraft:the_nether").add(ChunkKey.pack(12, -40));
+        try (NavDataStore store = new NavDataStore(file)) {
+            store.saveSync(data);
+        }
+
+        String json = Files.readString(file);
+        assertTrue(json.contains("[10, 65, 0, 0]"), "breadcrumb written on one line");
+        assertTrue(json.contains("[12, -40]"), "explored chunk written on one line");
+        assertTrue(json.contains("\"Base [1,2]\""), "pin names are never reformatted");
+
+        NavData loaded;
+        try (NavDataStore store = new NavDataStore(file)) {
+            loaded = store.load();
+        }
+        assertEquals(2, loaded.exploredOrEmpty("minecraft:overworld").size());
+        assertTrue(loaded.isExplored("minecraft:overworld", -3, 7));
+        assertTrue(loaded.isExplored("minecraft:the_nether", 12, -40));
+        assertEquals("Base [1,2]", loaded.pins().get(3).name());
     }
 
     @Test
