@@ -8,7 +8,9 @@
     invalid, or `version` is newer than `SCHEMA_VERSION`.
   - Otherwise loads entry by entry. Skips and reports: pins with missing/invalid fields or unknown type;
     duplicate pin ids; a second WORLD_ORIGIN or HOME_RESPAWN; malformed breadcrumbs or explored chunks;
-    sections of the wrong type; an invalid `nextPinNumber`.
+    sections of the wrong type; an invalid `nextPinNumber` or `activeRoute`.
+  - `activeRoute` (pin id string) is optional and only written while a route is active; files without it
+    load fine, so the schema version stays 1.
   - Missing optional fields: `createdAt` → 0, `stale` → false, breadcrumb flag → 0.
 
 ## `NavDataStore` (one per world session)

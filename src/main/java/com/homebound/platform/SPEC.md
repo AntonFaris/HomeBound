@@ -9,13 +9,14 @@ Registered once by `init(modBus)`: itself and `RouteLineRenderer` on the Forge g
 |---|---|
 | `ClientPlayerNetworkEvent.LoggingIn` | Close any old session; resolve the data path; load; create `NavSession` whose save callback is `store.saveAsync`; work out the world key and apply the FR-12 guidance setting. Logs `HomeBound data: <path> (<n> pins), world key "<key>", guidance on/off`. On failure: log, navigation disabled for that world |
 | `ClientPlayerNetworkEvent.LoggingOut` | Save synchronously, stop the IO thread, drop the session |
-| `TickEvent.ClientTickEvent` (END) | 1) Each M press opens `MapScreen` if no screen is open. 2) Re-check the FR-12 guidance setting. 3) Once settled: create World Origin if needed, feed breadcrumb + exploration trackers, `session.updateRoute(...)` (toast on reroute / arrival), run a pending respawn check. 4) Save breadcrumbs/explored at most every 30 s if they changed |
+| `TickEvent.ClientTickEvent` (END) | 1) Each M press opens `MapScreen` if no screen is open. 2) Re-check the FR-12 guidance setting. 3) Once settled: create World Origin if needed, feed breadcrumb + exploration trackers, `session.updateRoute(...)` (toast on reroute / arrival), or `session.resumeRoute(...)` when no route is active (toast "Route resumed"), run a pending respawn check. 4) Save breadcrumbs/explored at most every 30 s if they changed |
 | `ClientPlayerNetworkEvent.Clone` | Respawn or dimension change: break the trail segment, reset the settle timer; if the old player was dead, schedule the Home stale check |
 | `PlayerInteractEvent.RightClickBlock` (client side, local player) | Pass bed / respawn-anchor clicks to `SpawnPointDetector` |
 | `ClientChatReceivedEvent` (system messages) | If it confirms a respawn point, `upsertHome` at the remembered block |
 
 **Route toasts (FR-08)** via `NoticeToast`: "Off route: rerouting / New route from where you are" (pink
-stripe) when `updateRoute` returns `REROUTED`; "You have arrived / <pin name>" (pin-colored stripe) on `ARRIVED`.
+stripe) when `updateRoute` returns `REROUTED`, at most once every 5 s (`REROUTE_TOAST_INTERVAL_MS`);
+"Route resumed / <pin name>" after rejoining; "You have arrived / <pin name>" (pin-colored stripe) on `ARRIVED`.
 
 **Guidance setting (FR-12):** `GuidancePolicy.isAllowed(guidance.enabled, guidance.disabledWorlds, worldKey)`.
 When it is off, a "Directions are off here / Set in homebound-client.toml" toast shows once, 1 s after

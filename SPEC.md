@@ -15,8 +15,8 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | v1 scope | Built phase by phase; each phase is reviewed before the next |
 | Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. Only the current dimension is shown. No cross-dimension routing or 8:1 scaling |
 | Pathfinding (Phase 3) | **Follow the player's breadcrumbs.** The client only has terrain for nearby chunks, so a block-level terrain route can't reach far pins. A* over the breadcrumb trail (ground the player has walked is walkable), with straight off-trail legs where the trail doesn't help; straight line if there's no trail. (Replaces the earlier "surface grid" plan) |
-| Route persistence | Routes are not saved; leaving the world ends them |
-| Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) of the pin; route ends with a toast |
+| Route persistence | The destination pin of the active route is saved (`activeRoute`). After rejoining, a new route is planned from where the player is once they are in the pin's dimension ("Route resumed" toast). Cancelling, arriving or deleting the pin forgets it |
+| Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) **and** 4 blocks up/down of the pin; route ends with a toast. The "Off route" toast shows at most every 5 s (rerouting itself is never delayed). Within 16 blocks of a pin more than 4 blocks above/below, the HUD says "Pin is N blocks below/above you" |
 | Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
 | Host toggle FR-12 (Phase 4) | Client config file (`guidance.enabled` + `guidance.disabledWorlds`: world folder names / server addresses), no server mod. When off: Route greyed out with a note on the map card, no HUD, a toast after joining |
 | Map look | Simple grid: explored chunks light, unexplored dark (no terrain colors) |
@@ -66,6 +66,7 @@ Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
 {
   "version": 1,
   "nextPinNumber": 2,
+  "activeRoute": "uuid of the destination pin (only while routing)",
   "pins": [
     { "id": "uuid", "type": "WORLD_ORIGIN | HOME_RESPAWN | CUSTOM", "name": "World Origin",
       "dimension": "minecraft:overworld", "x": -48, "y": 79, "z": 64,

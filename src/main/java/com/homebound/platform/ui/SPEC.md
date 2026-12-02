@@ -63,7 +63,8 @@ stripe in the destination pin's color:
 - **Arrow** (pink, black outline) rotated to point at the guidance target relative to where the player looks.
 - **Destination name** and **"N blocks"** remaining (top line).
 - **Next step** (second line): "Turn left/right in N blocks", "Turn left/right now" (< 3 blocks),
-  "Continue straight" (no more turns), or "Straight line (no trail)" for fallback routes.
+  "Continue straight" (no more turns), or "Straight line (no trail)" for fallback routes. Within 16 blocks
+  (route distance) of a pin more than 4 blocks above or below: "Pin is N blocks below/above you".
 Guidance is recomputed every client tick (20×/s). Rerouting and arrival (FR-08) happen in `NavSession.updateRoute`;
 the HUD just shows the new route on the next frame and disappears on arrival.
 

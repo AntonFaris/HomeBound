@@ -29,17 +29,19 @@ Every successful pin change calls `onPinsChanged` exactly once. Breadcrumb/explo
 | Method | Behavior |
 |---|---|
 | `planRoute(pinId, dim, start)` | `TrailRouter` route over this dimension's breadcrumbs to the pin's block centre. Empty if the pin is missing, in another dimension, or guidance is off. Does not start it |
-| `startRoute(route)` | Makes it the active route (replacing any other); returns its `RouteFollower`, or null (nothing started) while guidance is off |
-| `updateRoute(dim, player)` | Called every tick (FR-05, FR-08). Outside the route's dimension → `NONE`. Destination pin gone → route cleared, `NONE`. Within `ARRIVAL_RADIUS` 3 blocks (horizontal) of the pin → route cleared, `ARRIVED`. Otherwise refreshes the guidance; if the player is more than `OFF_ROUTE_DISTANCE` 10 blocks from the route, plans a new route from the player's position → `REROUTED` |
+| `startRoute(route)` | Makes it the active route (replacing any other) and saves its destination (`activeRoutePinId`, saved immediately); returns its `RouteFollower`, or null (nothing started) while guidance is off |
+| `resumeRoute(dim, player)` | After rejoining: if a destination is saved and no route is active, plans a new route from the player and starts it; returns the pin. Empty while in another dimension than the pin or guidance is off. Forgets a saved destination whose pin is gone |
+| `updateRoute(dim, player)` | Called every tick (FR-05, FR-08). Outside the route's dimension → `NONE`. Destination pin gone → route cleared, `NONE`. Within `ARRIVAL_RADIUS` 3 blocks (horizontal) and `ARRIVAL_HEIGHT` 4 blocks (vertical) of the pin → route and saved destination cleared, `ARRIVED`. Rerouting keeps the saved destination. Otherwise refreshes the guidance; if the player is more than `OFF_ROUTE_DISTANCE` 10 blocks from the route, plans a new route from the player's position → `REROUTED` |
 | `guidanceAllowed()` / `setGuidanceAllowed(b)` | FR-12 switch (default on). Turning it off cancels the active route (returns true if one was ended) |
-| `cancelRoute()` | Clears the active route; true if one was active |
+| `cancelRoute()` | Clears the active route and the saved destination; true if one was active |
 | `activeRoute()` | The active `RouteFollower`, or null |
 
-Deleting the destination pin also clears the active route. Logging out drops it with the session.
+Deleting the destination pin also clears the active route and the saved destination. Logging out keeps the
+saved destination; `resumeRoute` brings the route back.
 
 ## Constants
 `OVERWORLD = "minecraft:overworld"`, `WORLD_ORIGIN_NAME`, `HOME_RESPAWN_NAME`, `HOME_RESPAWN_RADIUS = 16`,
-`ARRIVAL_RADIUS = 3`, `OFF_ROUTE_DISTANCE = 10`.
+`ARRIVAL_RADIUS = 3`, `ARRIVAL_HEIGHT = 4`, `OFF_ROUTE_DISTANCE = 10`.
 
 ## `GuidancePolicy.isAllowed(enabled, disabledIn, worldKey)` (FR-12)
 False if `enabled` is false, or if `worldKey` equals an entry of `disabledIn` ignoring case and surrounding
