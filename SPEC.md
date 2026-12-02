@@ -19,9 +19,11 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) **and** 4 blocks up/down of the pin; route ends with a toast. The "Off route" toast shows at most every 5 s (rerouting itself is never delayed). Within 16 blocks of a pin more than 4 blocks above/below, the HUD says "Pin is N blocks below/above you" |
 | Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
 | Host toggle FR-12 (Phase 4) | Client config file (`guidance.enabled` + `guidance.disabledWorlds`: world folder names / server addresses), no server mod. When off: Route greyed out with a note on the map card, no HUD, a toast after joining |
-| Map look | Simple grid: explored chunks light, unexplored dark (no terrain colors) |
+| Map look | Grid of explored chunks on a dark background. Each explored chunk takes the average map color of its terrain (sampled while loaded), lightened so pins and the trail keep 4.5:1. Chunks without a color yet are plain tan. Can be turned off (`map.terrainColors`) |
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
-| Breadcrumb cap | 2000 per dimension, oldest dropped first (configurable) |
+| Breadcrumb cap | 2000 per dimension (configurable). When full, the oldest half is simplified to its corners first (4-block tolerance); only if that isn't enough is the oldest dropped |
+| In-world pin markers | Beam in the pin's color + facing label "Name · N blocks" for pins within 128 blocks (configurable); both show through blocks. Hidden while directions are off |
+| Settings | In-game Settings screen (map toolbar, or Mods → HomeBound → Config) edits `homebound-client.toml` live |
 | Explored area | Chunks within 4 chunks (circle) of the player (configurable) |
 | Corrupt save file | Skip broken entries and keep a `.corrupt-<time>` copy; if unreadable, quarantine it and load `.bak` |
 | Broken bed / anchor | Home pin kept but marked `stale` when the player respawns > 16 blocks from it or in another dimension |
@@ -73,10 +75,10 @@ Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
       "color": "#FF42D4F4", "createdAt": 1796175152692, "stale": false }
   ],
   "breadcrumbs": { "minecraft:overworld": [ [-58, 76, 71, 1], [-59, 68, 81, 0] ] },
-  "explored":    { "minecraft:overworld": [ [-4, 4], [-3, 4] ] }
+  "explored":    { "minecraft:overworld": [ [-4, 4, 8368696], [-3, 4] ] }
 }
 ```
-Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]`. A newer `version` is refused, not overwritten.
+Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]` or `[chunkX, chunkZ, terrainRGB]`. A newer `version` is refused, not overwritten.
 
 ## Out of scope
 Bedrock / console / mobile editions; teleporting; any change to game mechanics; anything server-side.

@@ -14,3 +14,9 @@ State: the map's screen rectangle (`setArea(left, top, right, bottom)`), the wor
 | `zoomCentered(factor)` | `zoomAt` around the middle of the area (+/- buttons) |
 
 Default zoom: 1 pixel per block. At minimum zoom a chunk is 2 px; at maximum a block is 8 px.
+
+## `MapShading` (terrain colors)
+- `forMap(rgb)`: the color drawn for a chunk whose sampled terrain color is `rgb`. Mixed towards white in
+  5 % steps until it has ≥ 4.5:1 against both `Palette.OUTLINE` (pin edges) and `Palette.TRAIL`; light colors
+  are returned unchanged. Always opaque.
+- `average(colors, count)`: per-channel average of the first `count` RGB values; `count` 0 → plain explored tan.

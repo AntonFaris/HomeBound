@@ -12,12 +12,12 @@ Doesn't pause the game. Shows only the **current dimension**.
 | Element | Look |
 |---|---|
 | Unexplored | Near-black `#16181B` |
-| Explored chunk | Light tan `#B8B29A` square. Big maps (NFR-08): when fewer chunks fit on screen than are explored, only the visible grid is walked and each row's run of explored chunks is one rectangle |
+| Explored chunk | Its terrain color, lightened by `MapShading` (cached per color); plain tan `#B8B29A` if it has no color yet or `map.terrainColors` is off. Runs of the same color in a row are one rectangle. Big maps (NFR-08): when fewer chunks fit on screen than are explored, only the visible grid is walked and each row's run of explored chunks is one rectangle |
 | Breadcrumb | 2×2 dark blue `#163A6B` dot |
 | Pin | Black-outlined square in the pin color; locked pins slightly larger; stale pins translucent; selected/hovered pins get a white border; the selected pin shows its name on a dark box |
 | Player | White arrow with black outline, rotated to the player's facing |
 
-- Toolbar (top right): `Pin Here`, `Recenter`, `-`, `+`.
+- Toolbar (top right): `Settings`, `Pin Here`, `Recenter`, `-`, `+`.
 - Route on the map: the previewed route, or else the active route (if in this dimension), as a 2-px pink
   (`#FF4FA8`) line on a 4-px black edge.
 - All colors come from `core/ui/Palette` (contrast-checked, NFR-07).
@@ -82,3 +82,18 @@ A dialog over the dimmed map. Title "New Pin" or "Edit Pin".
   tooltip; color can still change.
 - Enter = Save. Esc / Cancel = back to the map, nothing changed. After Save the pin is selected on the
   map; after Delete the selection is cleared.
+
+## `SettingsScreen`
+Title "Settings", a column of buttons (240 px), then Done (back to the screen that opened it). Doesn't pause.
+| Button | Values | Config |
+|---|---|---|
+| Directions | ON / OFF | `guidance.enabled` |
+| Directions in this world (only inside a world) | ON / OFF | adds / removes the world key in `guidance.disabledWorlds` |
+| Pin markers in the world | ON / OFF | `markers.enabled` |
+| Marker range | 32 / 64 / 128 / 256 / 512 blocks | `markers.range` |
+| Terrain colors on the map | ON / OFF | `map.terrainColors` |
+| Explored area around you | 2 / 3 / 4 / 6 / 8 chunks | `map.exploreRadius` |
+| Breadcrumb spacing | 5 / 10 / 15 / 20 / 30 blocks | `breadcrumbs.spacing` |
+
+A number set by hand in the file that isn't a preset is added to that button's choices. Each click sets the
+value and saves the file (`HomeBoundConfig.SPEC.save()`); everything reads its config live.

@@ -7,8 +7,15 @@
 - Otherwise a checkpoint is added when the horizontal distance from the last checkpoint in that dimension
   is ≥ `spacing` (default 10, minimum 1).
 - Checkpoints store block coordinates (`floor`).
-- Each dimension keeps at most `cap` checkpoints (default 2000, minimum 1). Oldest are dropped first, and
-  the new oldest point is marked as a segment start.
+- Each dimension keeps at most `cap` checkpoints (default 2000, minimum 1). When a new checkpoint goes over
+  the cap, `TrailCompactor.compactOldestHalf` runs first; if the trail is still over the cap, the oldest are
+  dropped and the new oldest point is marked as a segment start.
+
+## `TrailCompactor`
+`compactOldestHalf(trail)`: Ramer–Douglas–Peucker over the oldest half of the trail, one segment at a time.
+A checkpoint is dropped only if it is within `TOLERANCE` (4 blocks) of the straight line between the
+kept neighbours, sideways **and** up/down. Segment starts, segment ends and the last old checkpoint are always
+kept. Does nothing for trails under 6 checkpoints. Straight walks shrink to their ends; zig-zags can't shrink.
 
 ## `ExplorationTracker` (FR-06)
 `onPosition(dim, x, z)` → true if any chunk was newly marked explored.

@@ -1,6 +1,7 @@
 # platform/ui/
 
-Minecraft `Screen`s: the map (`MapScreen`) and the pin dialog (`PinEditScreen`).
+Minecraft `Screen`s: the map (`MapScreen`), the pin dialog (`PinEditScreen`) and `SettingsScreen`;
+plus the route HUD overlay and toasts.
 
 ## Rules
 - **All text through the lang file**: `Component.translatable("screen.homebound...")`, keys in

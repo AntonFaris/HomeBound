@@ -1,7 +1,7 @@
 # platform — Spec
 
 ## `ClientEvents`
-Registered once by `init(modBus)`: itself and `RouteLineRenderer` on the Forge game bus;
+Registered once by `init(modBus)`: itself, `RouteLineRenderer` and `PinMarkerRenderer` on the Forge game bus;
 `KeyBindings::onRegister` and the `route_hud` overlay (`RouteHud::render`, above all others) on the mod bus.
 `ClientEvents.session()` gives the HUD and route line the current session (null outside a world).
 
@@ -24,6 +24,25 @@ joining, and again whenever the setting turns off while playing (any active rout
 
 **World Origin:** taken from the client level's spawn point. While it still reads exactly 0, 0, 0 it is
 treated as "not sent yet" and retried each tick; after 60 s (1200 ticks) it is accepted as is.
+
+`registerConfigScreen(context)` (called from `HomeBound`) puts `SettingsScreen` behind the Mods-list Config
+button. `ClientEvents.worldKey()` gives the settings screen the current world key ("" outside a world).
+Each settled tick also runs `TerrainSampler` when `map.terrainColors` is on (marks tracking data dirty).
+
+## `TerrainSampler`
+Each tick, colors up to 4 explored chunks within the explore radius that are loaded and have no color yet.
+A chunk's color = average `MapColor.col` of the top block (`MOTION_BLOCKING` height − 1) at 16 points
+(offsets 2, 6, 10, 14 on each axis); blocks with `MapColor.NONE` are skipped. Colors are stored raw in
+`NavData.chunkColors` and lightened only when drawn (`MapShading`). Chunks explored before this feature get a
+color when the player is near them again.
+
+## `PinMarkerRenderer`
+On `AFTER_TRANSLUCENT_BLOCKS`, if `markers.enabled`, directions are allowed (FR-12) and F1 isn't hiding the GUI:
+for every pin in the current dimension within `markers.range` blocks (horizontal):
+- A 48-block vertical beam from the pin up, in the pin's color: faint with no depth test (shows through
+  blocks), then solid and depth-tested. Uses `RouteLineRenderer.pass`.
+- A label "Name · N blocks" 2.5 blocks above the pin, facing the camera, white on `Palette.LABEL_BG`, drawn
+  see-through. It grows with distance (up to ×6) so far pins stay readable.
 
 ## `StorageLocator`
 - Singleplayer / LAN host: `<world folder>/homebound/nav_data.json`.

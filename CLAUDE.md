@@ -26,12 +26,12 @@ com.homebound
 │  ├─ GuidancePolicy    FR-12: is guidance allowed in this world
 │  ├─ model/            data classes
 │  ├─ storage/          nav_data.json read/write
-│  ├─ tracking/         breadcrumbs + explored chunks
-│  ├─ map/              map viewport math
+│  ├─ tracking/         breadcrumbs + explored chunks (+ trail compaction)
+│  ├─ map/              map viewport math + terrain color shading
 │  ├─ route/            breadcrumb route planning + HUD guidance
 │  └─ ui/               Palette (all UI colors) + Contrast (NFR-07)
-└─ platform/            everything that touches Minecraft/Forge (+ the in-world route line)
-   └─ ui/               screens (map, pin dialog), the route HUD and toasts
+└─ platform/            everything that touches Minecraft/Forge (+ in-world route line, pin markers, terrain sampling)
+   └─ ui/               screens (map, pin dialog, settings), the route HUD and toasts
 ```
 - **`core` must never import Minecraft or Forge.** If logic needs game data, the platform layer passes
   plain values (dimension id strings, doubles, ints) in. This is what keeps it testable (NFR-06).
