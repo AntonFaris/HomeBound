@@ -5,6 +5,7 @@ import com.homebound.core.NavSession;
 import com.homebound.core.model.Pin;
 import com.homebound.core.route.Guidance;
 import com.homebound.core.route.RouteFollower;
+import com.homebound.core.ui.Palette;
 import com.homebound.platform.ClientEvents;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -22,10 +23,10 @@ public final class RouteHud {
     private static final int WIDTH = 190;
     private static final int HEIGHT = 34;
     private static final int TOP = 4;
-    private static final int BG = 0xB0000000;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int TEXT_DIM = 0xFFBBBBBB;
-    private static final int ARROW = 0xFFE0218A;
+    private static final int BG = Palette.HUD_BG;
+    private static final int TEXT = Palette.TEXT;
+    private static final int TEXT_DIM = Palette.HUD_TEXT_DIM;
+    private static final int ARROW = Palette.ROUTE;
     /** Turns closer than this are announced as "now". */
     private static final double TURN_NOW = 3.0;
 
@@ -41,7 +42,7 @@ public final class RouteHud {
             return;
         }
         RouteFollower follower = session.activeRoute();
-        if (follower == null || follower.latest() == null
+        if (follower == null || !session.guidanceAllowed() || follower.latest() == null
                 || !follower.route().dimension().equals(mc.level.dimension().location().toString())) {
             return;
         }
@@ -70,7 +71,7 @@ public final class RouteHud {
         g.pose().translate(left + 20, TOP + HEIGHT / 2f, 0);
         g.pose().mulPose(Axis.ZP.rotationDegrees((float) angle));
         g.pose().scale(2f, 2f, 1f);
-        drawArrow(g, 0xFF000000, 1);
+        drawArrow(g, Palette.OUTLINE, 1);
         drawArrow(g, ARROW, 0);
         g.pose().popPose();
 

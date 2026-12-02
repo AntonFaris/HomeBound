@@ -80,7 +80,7 @@ public final class RouteFollower {
             along += pts.get(k).distanceTo(pts.get(k + 1));
         }
 
-        latest = new Guidance(remaining, target, turn, turnDistance);
+        latest = new Guidance(remaining, target, turn, turnDistance, bestDist);
         return latest;
     }
 

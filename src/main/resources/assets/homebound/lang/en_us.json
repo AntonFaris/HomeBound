@@ -26,6 +26,7 @@
   "screen.homebound.routing": "Routing to %s · %s blocks left",
   "screen.homebound.routing_elsewhere": "Routing to %s (another dimension)",
   "screen.homebound.route_cancelled": "Route cancelled",
+  "screen.homebound.guidance_off": "%s · %s blocks away · directions are off in this world",
 
   "hud.homebound.blocks": "%s blocks",
   "hud.homebound.straight": "Continue straight",
@@ -34,6 +35,12 @@
   "hud.homebound.turn_left_now": "Turn left now",
   "hud.homebound.turn_right_now": "Turn right now",
   "hud.homebound.no_trail": "Straight line (no trail)",
+
+  "toast.homebound.rerouted": "Off route: rerouting",
+  "toast.homebound.rerouted.detail": "New route from where you are",
+  "toast.homebound.arrived": "You have arrived",
+  "toast.homebound.guidance_off": "Directions are off here",
+  "toast.homebound.guidance_off.detail": "Set in homebound-client.toml",
 
   "screen.homebound.new_pin": "New Pin",
   "screen.homebound.name": "Name",

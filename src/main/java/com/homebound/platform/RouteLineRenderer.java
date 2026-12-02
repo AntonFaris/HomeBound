@@ -4,6 +4,7 @@ import com.homebound.HomeBound;
 import com.homebound.core.NavSession;
 import com.homebound.core.route.Point;
 import com.homebound.core.route.RouteFollower;
+import com.homebound.core.ui.Palette;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -32,9 +33,9 @@ final class RouteLineRenderer {
     /** Snap to the ground height only if it is this close to the route's own height (avoids treetops / cave ceilings). */
     private static final int MAX_SNAP = 4;
     private static final float LIFT = 0.15f;
-    private static final int R = 0xE0;
-    private static final int G = 0x21;
-    private static final int B = 0x8A;
+    private static final int R = Palette.ROUTE >> 16 & 0xFF;
+    private static final int G = Palette.ROUTE >> 8 & 0xFF;
+    private static final int B = Palette.ROUTE & 0xFF;
     private static final int A = 0xE6;
 
     @SubscribeEvent

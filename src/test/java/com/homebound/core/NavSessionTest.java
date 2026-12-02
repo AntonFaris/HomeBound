@@ -147,4 +147,49 @@ class NavSessionTest {
         assertEquals("Saved Pin 2", session.suggestedName());
         assertNotEquals(first, session.suggestedColor());
     }
+
+    @Test
+    void walkingMoreThanTenBlocksOffTheRouteReroutesFromThePlayer() {
+        Pin farm = session.addCustomPin("Farm", OW, 100, 64, 0, PinColors.RED);
+        session.startRoute(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow());
+
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(50, 64, 8)), "8 off: keep the route");
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute("minecraft:the_nether", new Point(50, 64, 90)),
+                "other dimension: ignored");
+        assertEquals(NavSession.RouteUpdate.REROUTED, session.updateRoute(OW, new Point(50, 64, 20)));
+        Route fresh = session.activeRoute().route();
+        assertEquals(50, fresh.start().x(), 1e-9);
+        assertEquals(20, fresh.start().z(), 1e-9);
+        assertEquals(farm.id(), fresh.pinId());
+        assertTrue(session.activeRoute().latest().offRoute() < 1e-9, "guidance refreshed from the new route");
+    }
+
+    @Test
+    void comingWithinThreeBlocksOfThePinArrivesAndEndsTheRoute() {
+        Pin farm = session.addCustomPin("Farm", OW, 100, 64, 0, PinColors.RED);
+        session.startRoute(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow());
+
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(96.5, 64, 0.5)), "4 blocks away");
+        assertNotNull(session.activeRoute());
+        assertEquals(NavSession.RouteUpdate.ARRIVED, session.updateRoute(OW, new Point(98, 70, 0.5)));
+        assertNull(session.activeRoute());
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(98, 70, 0.5)), "nothing active");
+    }
+
+    @Test
+    void turningGuidanceOffEndsTheRouteAndBlocksNewOnes() {
+        Pin farm = session.addCustomPin("Farm", OW, 100, 64, 0, PinColors.RED);
+        Route route = session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow();
+        session.startRoute(route);
+
+        assertTrue(session.setGuidanceAllowed(false), "the active route was ended");
+        assertNull(session.activeRoute());
+        assertFalse(session.guidanceAllowed());
+        assertTrue(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).isEmpty());
+        assertNull(session.startRoute(route));
+        assertNull(session.activeRoute());
+
+        assertFalse(session.setGuidanceAllowed(true));
+        assertNotNull(session.startRoute(route));
+    }
 }

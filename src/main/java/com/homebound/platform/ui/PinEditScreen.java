@@ -3,6 +3,7 @@ package com.homebound.platform.ui;
 import com.homebound.core.NavSession;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
+import com.homebound.core.ui.Palette;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -130,33 +131,33 @@ public final class PinEditScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         parent.render(g, -1, -1, partialTick); // the map stays visible behind the dialog
-        g.fill(0, 0, width, height, 0xA0000000);
+        g.fill(0, 0, width, height, Palette.BACKDROP);
 
         int left = boxLeft();
         int top = boxTop();
-        g.fill(left - 1, top - 1, left + BOX_W + 1, top + BOX_H + 1, 0xFF5A5F66);
-        g.fill(left, top, left + BOX_W, top + BOX_H, 0xFF202326);
+        g.fill(left - 1, top - 1, left + BOX_W + 1, top + BOX_H + 1, Palette.BORDER);
+        g.fill(left, top, left + BOX_W, top + BOX_H, Palette.DIALOG_BG);
 
-        g.drawCenteredString(font, title, width / 2, top + 8, 0xFFFFFFFF);
-        g.drawString(font, Component.translatable("screen.homebound.name"), left + 10, top + 23, 0xFFA0A0A0, false);
+        g.drawCenteredString(font, title, width / 2, top + 8, Palette.TEXT);
+        g.drawString(font, Component.translatable("screen.homebound.name"), left + 10, top + 23, Palette.TEXT_DIM, false);
         if (locked()) {
-            g.drawString(font, Component.translatable("screen.homebound.locked_name"), left + 10, top + 57, 0xFF808080, false);
+            g.drawString(font, Component.translatable("screen.homebound.locked_name"), left + 10, top + 57, Palette.TEXT_DIM, false);
         }
 
-        g.drawString(font, Component.translatable("screen.homebound.color"), left + 10, swatchTop() - 11, 0xFFA0A0A0, false);
+        g.drawString(font, Component.translatable("screen.homebound.color"), left + 10, swatchTop() - 11, Palette.TEXT_DIM, false);
         List<Integer> swatches = PinColors.SWATCHES;
         for (int i = 0; i < swatches.size(); i++) {
             int sx = swatchLeft() + i * (SWATCH + SWATCH_GAP);
             int sy = swatchTop();
             if (swatches.get(i) == color) {
-                g.fill(sx - 2, sy - 2, sx + SWATCH + 2, sy + SWATCH + 2, 0xFFFFFFFF);
+                g.fill(sx - 2, sy - 2, sx + SWATCH + 2, sy + SWATCH + 2, Palette.TEXT);
             }
-            g.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, 0xFF000000);
+            g.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, Palette.OUTLINE);
             g.fill(sx, sy, sx + SWATCH, sy + SWATCH, swatches.get(i));
         }
 
         String where = String.format(Locale.ROOT, "%d, %d, %d  ·  %s", x, y, z, dimensionName(dimension));
-        g.drawCenteredString(font, where, width / 2, swatchTop() + SWATCH + 6, 0xFF808080);
+        g.drawCenteredString(font, where, width / 2, swatchTop() + SWATCH + 6, Palette.TEXT_DIM);
 
         super.render(g, mouseX, mouseY, partialTick);
     }

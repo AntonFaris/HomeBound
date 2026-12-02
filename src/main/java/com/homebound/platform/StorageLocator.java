@@ -31,6 +31,20 @@ final class StorageLocator {
         return mc.gameDirectory.toPath().resolve("homebound").resolve("servers").resolve(folder).resolve(FILE_NAME);
     }
 
+    /**
+     * FR-12: the name the player uses for this world in {@code guidance.disabledWorlds}: the singleplayer
+     * world's folder name, or the server address as typed in the server list.
+     */
+    static String worldKey(Minecraft mc) {
+        IntegratedServer singleplayer = mc.getSingleplayerServer();
+        if (singleplayer != null) {
+            Path folder = singleplayer.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
+            return folder == null ? "" : folder.toString();
+        }
+        ServerData server = mc.getCurrentServer();
+        return server == null ? "" : server.ip.trim();
+    }
+
     /** Turns a server address like "Play.Example.com:25565" into a safe folder name: "play.example.com_25565". */
     static String sanitize(String address) {
         String cleaned = address.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");

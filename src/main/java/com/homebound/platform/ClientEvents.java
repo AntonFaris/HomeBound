@@ -2,16 +2,22 @@ package com.homebound.platform;
 
 import com.homebound.HomeBound;
 import com.homebound.config.HomeBoundConfig;
+import com.homebound.core.GuidancePolicy;
 import com.homebound.core.NavSession;
+import com.homebound.core.model.Pin;
 import com.homebound.core.model.NavData;
 import com.homebound.core.storage.NavDataStore;
+import com.homebound.core.route.Point;
 import com.homebound.core.route.RouteFollower;
+import com.homebound.core.ui.Palette;
 import com.homebound.platform.ui.MapScreen;
+import com.homebound.platform.ui.NoticeToast;
 import com.homebound.platform.ui.RouteHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -40,6 +46,8 @@ public final class ClientEvents {
     private final SpawnPointDetector spawnDetector = new SpawnPointDetector();
     private NavDataStore store;
     private NavSession session;
+    /** FR-12: this world's name for the {@code guidance.disabledWorlds} config list. */
+    private String worldKey = "";
     private int ticksSinceLogin;
     /** Ticks since the last login or respawn / dimension change; see {@link #isSettled}. */
     private int ticksSinceReset;
@@ -90,7 +98,10 @@ public final class ClientEvents {
             trackingDirty = false;
             lastTrackingSave = System.currentTimeMillis();
             spawnDetector.reset();
-            HomeBound.LOGGER.info("HomeBound data: {} ({} pins)", file, data.pins().size());
+            worldKey = StorageLocator.worldKey(Minecraft.getInstance());
+            session.setGuidanceAllowed(guidanceAllowedByConfig());
+            HomeBound.LOGGER.info("HomeBound data: {} ({} pins), world key \"{}\", guidance {}",
+                    file, data.pins().size(), worldKey, session.guidanceAllowed() ? "on" : "off");
         } catch (Exception e) {
             HomeBound.LOGGER.error("HomeBound failed to start for this world; navigation is disabled", e);
             session = null;
@@ -123,6 +134,7 @@ public final class ClientEvents {
 
             ticksSinceLogin++;
             ticksSinceReset++;
+            checkGuidanceSetting();
             if (isSettled(mc, player)) {
                 if (!originChecked) {
                     checkWorldOrigin(level);
@@ -136,11 +148,7 @@ public final class ClientEvents {
                     trackingDirty = true;
                 }
 
-                // FR-05: refresh the HUD guidance for the active route (only in its dimension).
-                RouteFollower route = session.activeRoute();
-                if (route != null && route.route().dimension().equals(dimension)) {
-                    route.update(player.getX(), player.getZ());
-                }
+                updateRoute(dimension, player);
 
                 if (pendingRespawnCheck) {
                     pendingRespawnCheck = false;
@@ -154,6 +162,49 @@ public final class ClientEvents {
             }
         } catch (Exception e) {
             HomeBound.LOGGER.error("HomeBound tick failed", e);
+        }
+    }
+
+    /** FR-05 / FR-08: refresh the HUD guidance; announce a reroute or an arrival with a toast. */
+    private void updateRoute(String dimension, LocalPlayer player) {
+        RouteFollower active = session.activeRoute();
+        if (active == null) {
+            return;
+        }
+        Pin destination = session.findById(active.route().pinId()).orElse(null);
+        switch (session.updateRoute(dimension, new Point(player.getX(), player.getY(), player.getZ()))) {
+            case REROUTED -> NoticeToast.show(Component.translatable("toast.homebound.rerouted"),
+                    Component.translatable("toast.homebound.rerouted.detail"), Palette.ROUTE);
+            case ARRIVED -> {
+                if (destination != null) {
+                    NoticeToast.show(Component.translatable("toast.homebound.arrived"),
+                            Component.literal(destination.name()), destination.color());
+                }
+            }
+            case NONE -> {
+            }
+        }
+    }
+
+    private boolean guidanceAllowedByConfig() {
+        return GuidancePolicy.isAllowed(HomeBoundConfig.GUIDANCE_ENABLED.get(),
+                HomeBoundConfig.GUIDANCE_DISABLED_WORLDS.get(), worldKey);
+    }
+
+    /** FR-12: follows config changes while playing; tells the player when guidance is turned off. */
+    private void checkGuidanceSetting() {
+        boolean allowed = guidanceAllowedByConfig();
+        if (allowed == session.guidanceAllowed() && ticksSinceLogin != SETTLE_TICKS) {
+            return;
+        }
+        if (allowed != session.guidanceAllowed()) {
+            session.setGuidanceAllowed(allowed);
+            HomeBound.LOGGER.info("HomeBound guidance turned {} by config", allowed ? "on" : "off");
+        }
+        if (!allowed) {
+            // Shown once after joining a world where guidance is off, and whenever it gets turned off.
+            NoticeToast.show(Component.translatable("toast.homebound.guidance_off"),
+                    Component.translatable("toast.homebound.guidance_off.detail"), Palette.STATUS);
         }
     }
 

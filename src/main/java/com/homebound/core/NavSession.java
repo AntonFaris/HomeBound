@@ -4,6 +4,7 @@ import com.homebound.core.model.NavData;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.model.PinType;
+import com.homebound.core.route.Guidance;
 import com.homebound.core.route.Point;
 import com.homebound.core.route.Route;
 import com.homebound.core.route.RouteFollower;
@@ -28,12 +29,20 @@ public final class NavSession {
     public static final String HOME_RESPAWN_NAME = "Home / Respawn";
     /** Respawning further than this from the Home pin means the bed / anchor no longer works. */
     public static final double HOME_RESPAWN_RADIUS = 16.0;
+    /** FR-08: within this many blocks (horizontal) of the destination the route ends as "arrived". */
+    public static final double ARRIVAL_RADIUS = 3.0;
+    /** FR-08: further than this from the route, a new route is planned from where the player is. */
+    public static final double OFF_ROUTE_DISTANCE = 10.0;
+
+    /** What happened in one {@link #updateRoute} call. */
+    public enum RouteUpdate { NONE, REROUTED, ARRIVED }
 
     private final NavData data;
     private final BreadcrumbTracker tracker;
     private final ExplorationTracker exploration;
     private final Runnable onPinsChanged;
     private RouteFollower activeRoute;
+    private boolean guidanceAllowed = true;
 
     public NavSession(NavData data, IntSupplier breadcrumbSpacing, IntSupplier breadcrumbCap,
                       IntSupplier exploreRadius, Runnable onPinsChanged) {
@@ -99,16 +108,67 @@ public final class NavSession {
      * empty if the pin doesn't exist or is in another dimension.
      */
     public Optional<Route> planRoute(String pinId, String dimension, Point start) {
+        if (!guidanceAllowed) {
+            return Optional.empty();
+        }
         return findById(pinId)
                 .filter(pin -> pin.dimension().equals(dimension))
                 .map(pin -> TrailRouter.plan(pin.id(), dimension, data.breadcrumbsOrEmpty(dimension), start,
                         new Point(pin.x() + 0.5, pin.y(), pin.z() + 0.5)));
     }
 
-    /** Makes {@code route} the active route, replacing any previous one. */
+    /**
+     * Makes {@code route} the active route, replacing any previous one.
+     * Returns null (and starts nothing) while guidance is turned off (FR-12).
+     */
     public RouteFollower startRoute(Route route) {
+        if (!guidanceAllowed) {
+            return null;
+        }
         activeRoute = new RouteFollower(route);
         return activeRoute;
+    }
+
+    /**
+     * Called every tick with the player's position (FR-05, FR-08). Refreshes the HUD guidance, ends the
+     * route when the player is within {@link #ARRIVAL_RADIUS} of the destination, and plans a new route
+     * from the player's position when they are more than {@link #OFF_ROUTE_DISTANCE} off the route.
+     * Does nothing outside the route's dimension.
+     */
+    public RouteUpdate updateRoute(String dimension, Point player) {
+        if (activeRoute == null || !activeRoute.route().dimension().equals(dimension)) {
+            return RouteUpdate.NONE;
+        }
+        Route route = activeRoute.route();
+        if (findById(route.pinId()).isEmpty()) {
+            activeRoute = null;
+            return RouteUpdate.NONE;
+        }
+        if (player.distanceTo(route.end()) <= ARRIVAL_RADIUS) {
+            activeRoute = null;
+            return RouteUpdate.ARRIVED;
+        }
+        Guidance guidance = activeRoute.update(player.x(), player.z());
+        if (guidance.offRoute() > OFF_ROUTE_DISTANCE) {
+            Optional<Route> fresh = planRoute(route.pinId(), dimension, player);
+            if (fresh.isPresent()) {
+                activeRoute = new RouteFollower(fresh.get());
+                activeRoute.update(player.x(), player.z());
+                return RouteUpdate.REROUTED;
+            }
+        }
+        return RouteUpdate.NONE;
+    }
+
+    /** FR-12: whether routes and the HUD are allowed in this world (from the player's config). */
+    public boolean guidanceAllowed() {
+        return guidanceAllowed;
+    }
+
+    /** FR-12: turning guidance off also ends the active route. Returns true if a route was ended. */
+    public boolean setGuidanceAllowed(boolean allowed) {
+        guidanceAllowed = allowed;
+        return !allowed && cancelRoute();
     }
 
     /** FR-10: stops guidance. Returns true if a route was active. */

@@ -9,6 +9,7 @@ import com.homebound.core.route.Guidance;
 import com.homebound.core.route.Point;
 import com.homebound.core.route.Route;
 import com.homebound.core.route.RouteFollower;
+import com.homebound.core.ui.Palette;
 import com.homebound.platform.KeyBindings;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The full-screen map (FR-06, WF-02). A simple grid: explored chunks are light, unexplored stay dark.
@@ -34,15 +36,14 @@ public final class MapScreen extends Screen {
     private static final int LIST_TOP = 44;
     private static final int ROW_H = 12;
 
-    private static final int UNEXPLORED = 0xFF16181B;
-    private static final int EXPLORED = 0xFFB8B29A;
-    private static final int TRAIL = 0xFF1E4F8C;
-    private static final int PANEL_BG = 0xF0101214;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int TEXT_DIM = 0xFF9A9A9A;
-    private static final int OUTLINE = 0xFF000000;
-    private static final int ROUTE = 0xFFE0218A;
-    private static final int CARD_BG = 0xE0202326;
+    // Colors live in Palette so the NFR-07 contrast test checks the real values.
+    private static final int UNEXPLORED = Palette.UNEXPLORED;
+    private static final int EXPLORED = Palette.EXPLORED;
+    private static final int TRAIL = Palette.TRAIL;
+    private static final int TEXT = Palette.TEXT;
+    private static final int TEXT_DIM = Palette.TEXT_DIM;
+    private static final int OUTLINE = Palette.OUTLINE;
+    private static final int ROUTE = Palette.ROUTE;
     private static final int CARD_H = 26;
     private static final int CARD_BUTTON_W = 70;
 
@@ -171,8 +172,33 @@ public final class MapScreen extends Screen {
         }
     }
 
+    /**
+     * NFR-08: big maps. When fewer chunks fit on screen than are explored, walk the visible grid and draw
+     * each row's explored run as one rectangle; otherwise walk the explored set and skip what's off screen.
+     */
     private void drawExplored(GuiGraphics g, String dim) {
-        for (long key : session.data().exploredOrEmpty(dim)) {
+        Set<Long> explored = session.data().exploredOrEmpty(dim);
+        int cx0 = Math.floorDiv((int) Math.floor(view.toWorldX(view.left())), 16);
+        int cx1 = Math.floorDiv((int) Math.floor(view.toWorldX(view.right())), 16);
+        int cz0 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.top())), 16);
+        int cz1 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.bottom())), 16);
+        long visible = (long) (cx1 - cx0 + 1) * (cz1 - cz0 + 1);
+        if (visible <= explored.size()) {
+            for (int cz = cz0; cz <= cz1; cz++) {
+                int runStart = Integer.MIN_VALUE;
+                for (int cx = cx0; cx <= cx1 + 1; cx++) {
+                    boolean on = cx <= cx1 && explored.contains(ChunkKey.pack(cx, cz));
+                    if (on && runStart == Integer.MIN_VALUE) {
+                        runStart = cx;
+                    } else if (!on && runStart != Integer.MIN_VALUE) {
+                        fillChunks(g, runStart, cx, cz);
+                        runStart = Integer.MIN_VALUE;
+                    }
+                }
+            }
+            return;
+        }
+        for (long key : explored) {
             int bx = ChunkKey.x(key) * 16;
             int bz = ChunkKey.z(key) * 16;
             int x0 = (int) Math.floor(view.toScreenX(bx));
@@ -187,6 +213,12 @@ public final class MapScreen extends Screen {
             }
             g.fill(x0, y0, x1, y1, EXPLORED);
         }
+    }
+
+    /** Fills chunks [fromCx, toCx) in row cz. */
+    private void fillChunks(GuiGraphics g, int fromCx, int toCx, int cz) {
+        g.fill((int) Math.floor(view.toScreenX(fromCx * 16)), (int) Math.floor(view.toScreenY(cz * 16)),
+                (int) Math.floor(view.toScreenX(toCx * 16)), (int) Math.floor(view.toScreenY(cz * 16 + 16)), EXPLORED);
     }
 
     private void drawTrail(GuiGraphics g, String dim) {
@@ -212,7 +244,9 @@ public final class MapScreen extends Screen {
             int color = pin.stale() ? (pin.color() & 0x00FFFFFF) | 0x60000000 : pin.color();
             g.fill(sx - r, sy - r, sx + r + 1, sy + r + 1, color);
             if (pin == selected) {
-                g.drawString(font, pin.name(), sx + r + 5, sy - 4, TEXT, true);
+                int lx = sx + r + 5;
+                g.fill(lx - 2, sy - 6, lx + font.width(pin.name()) + 2, sy + 5, Palette.LABEL_BG);
+                g.drawString(font, pin.name(), lx, sy - 4, TEXT, false);
             }
         }
     }
@@ -227,15 +261,19 @@ public final class MapScreen extends Screen {
         if (route == null) {
             return;
         }
+        // Black edge first (stands out on light ground), then the pink line (stands out on dark ground).
         List<Point> pts = route.points();
-        for (int i = 0; i < pts.size() - 1; i++) {
-            drawLine(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
-                    view.toScreenX(pts.get(i + 1).x()), view.toScreenY(pts.get(i + 1).z()), ROUTE);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < pts.size() - 1; i++) {
+                drawLine(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
+                        view.toScreenX(pts.get(i + 1).x()), view.toScreenY(pts.get(i + 1).z()),
+                        pass == 0 ? 2 : 1, pass == 0 ? OUTLINE : ROUTE);
+            }
         }
     }
 
-    /** A 2-px thick line, drawn as a rotated rectangle. */
-    private static void drawLine(GuiGraphics g, double x1, double y1, double x2, double y2, int color) {
+    /** A line {@code 2 * halfWidth} px thick, drawn as a rotated rectangle. */
+    private static void drawLine(GuiGraphics g, double x1, double y1, double x2, double y2, int halfWidth, int color) {
         double dx = x2 - x1;
         double dy = y2 - y1;
         double len = Math.sqrt(dx * dx + dy * dy);
@@ -245,7 +283,7 @@ public final class MapScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(x1, y1, 0);
         g.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
-        g.fill(0, -1, (int) Math.ceil(len), 1, color);
+        g.fill(-halfWidth + 1, -halfWidth, (int) Math.ceil(len) + halfWidth - 1, halfWidth, color);
         g.pose().popPose();
     }
 
@@ -263,6 +301,7 @@ public final class MapScreen extends Screen {
         startButton.visible = previewing;
         closePreviewButton.visible = previewing;
         routeButton.visible = !previewing && selected != null && !selectedIsDestination;
+        routeButton.active = session.guidanceAllowed();
         cancelRouteButton.visible = !previewing && destination != null && (selected == null || selectedIsDestination);
         editButton.visible = !previewing && selected != null;
 
@@ -278,6 +317,9 @@ public final class MapScreen extends Screen {
             long left = Math.round(g != null ? g.remaining() : active.route().length());
             return Component.translatable("screen.homebound.routing", destination.name(), left);
         }
+        if (selected != null && !session.guidanceAllowed()) {
+            return Component.translatable("screen.homebound.guidance_off", selected.name(), Math.round(distanceTo(selected)));
+        }
         if (selected != null) {
             return Component.translatable("screen.homebound.selected", selected.name(), Math.round(distanceTo(selected)));
         }
@@ -286,8 +328,8 @@ public final class MapScreen extends Screen {
 
     private void drawCard(GuiGraphics g, Component text) {
         int top = cardTop();
-        g.fill(cardLeft(), top, cardRight(), top + CARD_H, CARD_BG);
-        g.renderOutline(cardLeft(), top, cardRight() - cardLeft(), CARD_H, 0xFF5A5F66);
+        g.fill(cardLeft(), top, cardRight(), top + CARD_H, Palette.CARD_BG);
+        g.renderOutline(cardLeft(), top, cardRight() - cardLeft(), CARD_H, Palette.BORDER);
         int textWidth = cardRight() - 2 * (CARD_BUTTON_W + 4) - (cardLeft() + 8) - 8;
         String line = font.plainSubstrByWidth(text.getString(), Math.max(20, textWidth));
         g.drawString(font, line, cardLeft() + 8, top + 9, TEXT, false);
@@ -335,7 +377,7 @@ public final class MapScreen extends Screen {
     }
 
     private void drawPanel(GuiGraphics g, int mouseX, int mouseY, Pin selected) {
-        g.fill(0, 0, PANEL_W, height, PANEL_BG);
+        g.fill(0, 0, PANEL_W, height, Palette.PANEL_BG);
         g.drawString(font, Component.translatable("screen.homebound.pins", listed.size()), 6, 6, TEXT, false);
 
         int rows = visibleRows();
@@ -349,9 +391,9 @@ public final class MapScreen extends Screen {
             int y = LIST_TOP + i * ROW_H;
             boolean hover = mouseX >= 0 && mouseX < PANEL_W && mouseY >= y - 1 && mouseY < y + ROW_H - 1;
             if (pin == selected) {
-                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, 0x50FFFFFF);
+                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, Palette.ROW_SELECTED);
             } else if (hover) {
-                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, 0x25FFFFFF);
+                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, Palette.ROW_HOVER);
             }
             g.fill(6, y + 1, 14, y + 9, OUTLINE);
             g.fill(7, y + 2, 13, y + 8, pin.color());
@@ -369,12 +411,12 @@ public final class MapScreen extends Screen {
         int color = TEXT_DIM;
         if (status != null && System.currentTimeMillis() < statusUntil) {
             line = status;
-            color = 0xFFFFD866;
+            color = Palette.STATUS;
         } else {
             line = Component.translatable("screen.homebound.hint");
         }
         int y = height - 12;
-        g.fill(view.left(), y - 3, view.right(), height, 0xA0000000);
+        g.fill(view.left(), y - 3, view.right(), height, Palette.FOOTER_BG);
         g.drawString(font, line, view.left() + 6, y, color, false);
 
         if (view.contains(mouseX, mouseY) && mouseY < y - 3) {
@@ -542,7 +584,10 @@ public final class MapScreen extends Screen {
         if (preview == null || player == null) {
             return;
         }
-        session.startRoute(preview).update(player.getX(), player.getZ());
+        RouteFollower started = session.startRoute(preview);
+        if (started != null) {
+            started.update(player.getX(), player.getZ());
+        }
         preview = null;
         onClose();
     }
