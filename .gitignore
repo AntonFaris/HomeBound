@@ -23,3 +23,6 @@ run
 
 # Files from Forge MDK
 forge*changelog.txt
+
+# Minecraft logs written when the game runs from the project root
+logs
