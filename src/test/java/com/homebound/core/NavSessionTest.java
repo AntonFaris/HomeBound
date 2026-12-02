@@ -170,10 +170,46 @@ class NavSessionTest {
         session.startRoute(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow());
 
         assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(96.5, 64, 0.5)), "4 blocks away");
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(99, 75, 0.5)), "on the surface 11 above");
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(99, 55, 0.5)), "in a cave 9 below");
         assertNotNull(session.activeRoute());
-        assertEquals(NavSession.RouteUpdate.ARRIVED, session.updateRoute(OW, new Point(98, 70, 0.5)));
+        assertEquals(NavSession.RouteUpdate.ARRIVED, session.updateRoute(OW, new Point(98, 67, 0.5)));
         assertNull(session.activeRoute());
-        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(98, 70, 0.5)), "nothing active");
+        assertNull(session.data().activeRoutePinId(), "arrived routes don't come back after rejoining");
+        assertEquals(NavSession.RouteUpdate.NONE, session.updateRoute(OW, new Point(98, 67, 0.5)), "nothing active");
+    }
+
+    @Test
+    void aStartedRouteIsSavedAndResumesAfterRejoining() {
+        Pin farm = session.addCustomPin("Farm", OW, 100, 64, 0, PinColors.RED);
+        int before = saves;
+        session.startRoute(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow());
+        assertEquals(farm.id(), session.data().activeRoutePinId());
+        assertEquals(before + 1, saves, "saved immediately");
+
+        // Rejoin: a new session over the same data, standing somewhere else.
+        NavSession rejoined = new NavSession(session.data(), () -> 10, () -> 2000, () -> 4, () -> saves++);
+        assertNull(rejoined.activeRoute());
+        assertTrue(rejoined.resumeRoute("minecraft:the_nether", new Point(5, 64, 5)).isEmpty(), "waits for the pin's dimension");
+        assertEquals(farm.id(), rejoined.resumeRoute(OW, new Point(40, 64, 30)).orElseThrow().id());
+        assertEquals(40, rejoined.activeRoute().route().start().x(), 1e-9, "planned from where the player is");
+        assertTrue(rejoined.resumeRoute(OW, new Point(40, 64, 30)).isEmpty(), "already running");
+
+        assertTrue(rejoined.cancelRoute());
+        assertNull(rejoined.data().activeRoutePinId(), "cancelled routes are forgotten");
+    }
+
+    @Test
+    void aSavedRouteToADeletedPinIsForgotten() {
+        Pin farm = session.addCustomPin("Farm", OW, 100, 64, 0, PinColors.RED);
+        session.startRoute(session.planRoute(farm.id(), OW, new Point(0.5, 64, 0.5)).orElseThrow());
+        assertTrue(session.removePin(farm.id()));
+        assertNull(session.activeRoute());
+        assertNull(session.data().activeRoutePinId());
+
+        session.data().setActiveRoutePinId("missing");
+        assertTrue(session.resumeRoute(OW, new Point(0, 64, 0)).isEmpty());
+        assertNull(session.data().activeRoutePinId());
     }
 
     @Test

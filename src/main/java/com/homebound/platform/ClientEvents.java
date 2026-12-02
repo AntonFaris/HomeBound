@@ -40,6 +40,8 @@ public final class ClientEvents {
     private static final int ORIGIN_TIMEOUT_TICKS = 1200;
     /** Breadcrumbs and explored chunks are saved at most this often (pin changes are saved immediately). */
     private static final long TRACKING_SAVE_INTERVAL_MS = 30_000;
+    /** Reroutes happen straight away, but the "Off route" toast shows at most this often. */
+    private static final long REROUTE_TOAST_INTERVAL_MS = 5_000;
 
     private static ClientEvents instance;
 
@@ -55,6 +57,7 @@ public final class ClientEvents {
     private boolean pendingRespawnCheck;
     private boolean trackingDirty;
     private long lastTrackingSave;
+    private long lastRerouteToast;
 
     private ClientEvents() {
     }
@@ -97,6 +100,7 @@ public final class ClientEvents {
             pendingRespawnCheck = false;
             trackingDirty = false;
             lastTrackingSave = System.currentTimeMillis();
+            lastRerouteToast = 0;
             spawnDetector.reset();
             worldKey = StorageLocator.worldKey(Minecraft.getInstance());
             session.setGuidanceAllowed(guidanceAllowedByConfig());
@@ -167,14 +171,24 @@ public final class ClientEvents {
 
     /** FR-05 / FR-08: refresh the HUD guidance; announce a reroute or an arrival with a toast. */
     private void updateRoute(String dimension, LocalPlayer player) {
+        Point here = new Point(player.getX(), player.getY(), player.getZ());
         RouteFollower active = session.activeRoute();
         if (active == null) {
+            // A route saved before leaving the world comes back once the player is in the pin's dimension.
+            session.resumeRoute(dimension, here).ifPresent(pin -> NoticeToast.show(
+                    Component.translatable("toast.homebound.resumed"), Component.literal(pin.name()), pin.color()));
             return;
         }
         Pin destination = session.findById(active.route().pinId()).orElse(null);
-        switch (session.updateRoute(dimension, new Point(player.getX(), player.getY(), player.getZ()))) {
-            case REROUTED -> NoticeToast.show(Component.translatable("toast.homebound.rerouted"),
-                    Component.translatable("toast.homebound.rerouted.detail"), Palette.ROUTE);
+        switch (session.updateRoute(dimension, here)) {
+            case REROUTED -> {
+                long now = System.currentTimeMillis();
+                if (now - lastRerouteToast >= REROUTE_TOAST_INTERVAL_MS) {
+                    lastRerouteToast = now;
+                    NoticeToast.show(Component.translatable("toast.homebound.rerouted"),
+                            Component.translatable("toast.homebound.rerouted.detail"), Palette.ROUTE);
+                }
+            }
             case ARRIVED -> {
                 if (destination != null) {
                     NoticeToast.show(Component.translatable("toast.homebound.arrived"),

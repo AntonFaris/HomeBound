@@ -29,6 +29,8 @@ public final class RouteHud {
     private static final int ARROW = Palette.ROUTE;
     /** Turns closer than this are announced as "now". */
     private static final double TURN_NOW = 3.0;
+    /** Closer than this (horizontally), a pin far above or below gets a height hint instead of the turn text. */
+    private static final double HEIGHT_HINT_RANGE = 16.0;
 
     private RouteHud() {
     }
@@ -82,10 +84,14 @@ public final class RouteHud {
         String distance = Component.translatable("hud.homebound.blocks", Math.round(guidance.remaining())).getString();
         g.drawString(font, distance, left + WIDTH - 6 - font.width(distance), TOP + 5, TEXT, false);
 
-        g.drawString(font, nextStep(follower, guidance), textX, TOP + 19, TEXT_DIM, false);
+        g.drawString(font, nextStep(follower, guidance, pin.y() - player.getY()), textX, TOP + 19, TEXT_DIM, false);
     }
 
-    private static Component nextStep(RouteFollower follower, Guidance guidance) {
+    private static Component nextStep(RouteFollower follower, Guidance guidance, double heightToPin) {
+        if (guidance.remaining() < HEIGHT_HINT_RANGE && Math.abs(heightToPin) > NavSession.ARRIVAL_HEIGHT) {
+            long blocks = Math.round(Math.abs(heightToPin));
+            return Component.translatable(heightToPin < 0 ? "hud.homebound.below" : "hud.homebound.above", blocks);
+        }
         if (!follower.route().usesTrail()) {
             return Component.translatable("hud.homebound.no_trail");
         }

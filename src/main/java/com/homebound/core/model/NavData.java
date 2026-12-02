@@ -21,6 +21,8 @@ public final class NavData {
     private final Map<String, Set<Long>> explored = new LinkedHashMap<>();
     /** Next number for the "Saved Pin N" default name. */
     private int nextPinNumber = 1;
+    /** The pin the player is being routed to, so the route comes back after rejoining; null if none. */
+    private String activeRoutePinId;
 
     public List<Pin> pins() {
         return pins;
@@ -64,5 +66,13 @@ public final class NavData {
 
     public void setNextPinNumber(int nextPinNumber) {
         this.nextPinNumber = Math.max(1, nextPinNumber);
+    }
+
+    public String activeRoutePinId() {
+        return activeRoutePinId;
+    }
+
+    public void setActiveRoutePinId(String pinId) {
+        this.activeRoutePinId = pinId;
     }
 }

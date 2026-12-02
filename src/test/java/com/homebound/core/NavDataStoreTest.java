@@ -30,6 +30,7 @@ class NavDataStoreTest {
         data.pins().add(home);
         data.pins().add(Pin.create(PinType.CUSTOM, "Mine \"entrance\" ✓", "minecraft:overworld", 1, 2, 3, PinColors.RED));
         data.setNextPinNumber(4);
+        data.setActiveRoutePinId(data.pins().get(2).id());
         data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(0, 64, 0, true));
         data.breadcrumbs("minecraft:overworld").add(new Breadcrumb(10, 65, 0, false));
         return data;
@@ -50,6 +51,7 @@ class NavDataStoreTest {
         }
         assertEquals(3, loaded.pins().size());
         assertEquals(4, loaded.nextPinNumber());
+        assertEquals(original.activeRoutePinId(), loaded.activeRoutePinId());
         for (int i = 0; i < 3; i++) {
             Pin a = original.pins().get(i);
             Pin b = loaded.pins().get(i);

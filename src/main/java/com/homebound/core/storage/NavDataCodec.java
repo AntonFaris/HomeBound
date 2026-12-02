@@ -36,6 +36,9 @@ public final class NavDataCodec {
         JsonObject root = new JsonObject();
         root.addProperty("version", NavData.SCHEMA_VERSION);
         root.addProperty("nextPinNumber", data.nextPinNumber());
+        if (data.activeRoutePinId() != null) {
+            root.addProperty("activeRoute", data.activeRoutePinId());
+        }
 
         JsonArray pins = new JsonArray();
         for (Pin pin : data.pins()) {
@@ -133,6 +136,13 @@ public final class NavDataCodec {
             }
         } catch (RuntimeException e) {
             onSkipped.accept("nextPinNumber (" + e + ")");
+        }
+        try {
+            if (root.has("activeRoute")) {
+                data.setActiveRoutePinId(root.get("activeRoute").getAsString());
+            }
+        } catch (RuntimeException e) {
+            onSkipped.accept("activeRoute (" + e + ")");
         }
 
         JsonElement pinsElement = root.get("pins");

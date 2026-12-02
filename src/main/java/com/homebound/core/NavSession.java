@@ -15,6 +15,7 @@ import com.homebound.core.tracking.ExplorationTracker;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.IntSupplier;
 
@@ -31,6 +32,8 @@ public final class NavSession {
     public static final double HOME_RESPAWN_RADIUS = 16.0;
     /** FR-08: within this many blocks (horizontal) of the destination the route ends as "arrived". */
     public static final double ARRIVAL_RADIUS = 3.0;
+    /** FR-08: arriving also needs the player within this many blocks above or below the pin (caves, towers). */
+    public static final double ARRIVAL_HEIGHT = 4.0;
     /** FR-08: further than this from the route, a new route is planned from where the player is. */
     public static final double OFF_ROUTE_DISTANCE = 10.0;
 
@@ -118,15 +121,42 @@ public final class NavSession {
     }
 
     /**
-     * Makes {@code route} the active route, replacing any previous one.
-     * Returns null (and starts nothing) while guidance is turned off (FR-12).
+     * Makes {@code route} the active route, replacing any previous one, and saves its destination so the
+     * route comes back after rejoining. Returns null (and starts nothing) while guidance is turned off (FR-12).
      */
     public RouteFollower startRoute(Route route) {
         if (!guidanceAllowed) {
             return null;
         }
         activeRoute = new RouteFollower(route);
+        rememberDestination(route.pinId());
         return activeRoute;
+    }
+
+    /**
+     * After rejoining: plans a new route from the player to the saved destination and starts it. Waits
+     * (returns empty) while the player is in another dimension than the pin or guidance is off. Forgets the
+     * saved destination if the pin no longer exists.
+     *
+     * @return the resumed route's destination pin, if a route was started
+     */
+    public Optional<Pin> resumeRoute(String dimension, Point player) {
+        String pinId = data.activeRoutePinId();
+        if (pinId == null || activeRoute != null || !guidanceAllowed) {
+            return Optional.empty();
+        }
+        Optional<Pin> pin = findById(pinId);
+        if (pin.isEmpty()) {
+            rememberDestination(null);
+            return Optional.empty();
+        }
+        Optional<Route> route = planRoute(pinId, dimension, player);
+        if (route.isEmpty()) {
+            return Optional.empty(); // other dimension: try again once the player is back
+        }
+        activeRoute = new RouteFollower(route.get());
+        activeRoute.update(player.x(), player.z());
+        return pin;
     }
 
     /**
@@ -141,11 +171,11 @@ public final class NavSession {
         }
         Route route = activeRoute.route();
         if (findById(route.pinId()).isEmpty()) {
-            activeRoute = null;
+            cancelRoute();
             return RouteUpdate.NONE;
         }
-        if (player.distanceTo(route.end()) <= ARRIVAL_RADIUS) {
-            activeRoute = null;
+        if (player.distanceTo(route.end()) <= ARRIVAL_RADIUS && Math.abs(player.y() - route.end().y()) <= ARRIVAL_HEIGHT) {
+            cancelRoute();
             return RouteUpdate.ARRIVED;
         }
         Guidance guidance = activeRoute.update(player.x(), player.z());
@@ -175,7 +205,16 @@ public final class NavSession {
     public boolean cancelRoute() {
         boolean wasActive = activeRoute != null;
         activeRoute = null;
+        rememberDestination(null);
         return wasActive;
+    }
+
+    /** Saves (immediately, like a pin change) which pin the route goes to; null = no route. */
+    private void rememberDestination(String pinId) {
+        if (!Objects.equals(data.activeRoutePinId(), pinId)) {
+            data.setActiveRoutePinId(pinId);
+            onPinsChanged.run();
+        }
     }
 
     /** The active route, or null when not navigating. */
@@ -271,8 +310,9 @@ public final class NavSession {
     public boolean removePin(String id) {
         boolean removed = data.pins().removeIf(p -> p.id().equals(id) && !p.type().isLocked());
         if (removed) {
-            if (activeRoute != null && activeRoute.route().pinId().equals(id)) {
+            if (id.equals(data.activeRoutePinId())) {
                 activeRoute = null; // the destination is gone
+                data.setActiveRoutePinId(null);
             }
             onPinsChanged.run();
         }
