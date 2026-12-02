@@ -1,0 +1,82 @@
+# HomeBound — Product Spec
+
+Source: System Requirements Specification V2 + Business Analyst review ("AI Prototyping Brief").
+This file records the requirements, the decisions made where the SRS was unclear, and what is built.
+
+## Purpose
+A client-side Minecraft Java Edition add-on that helps players find their way back: an explored-terrain map,
+automatic World Origin and Home / Respawn pins, custom pins, and (Phase 3) live on-screen directions.
+For survival, hardcore and peaceful players, and safe for multiplayer hosts (no cheats, nothing server-side).
+
+## Decisions (resolved with the user)
+| Question | Decision |
+|---|---|
+| Stack | Forge 47.4.1, Minecraft 1.20.1, Java 17, official mappings |
+| v1 scope | Built phase by phase; each phase is reviewed before the next |
+| Dimensions | Every pin, breadcrumb and explored chunk is tagged with its dimension. Only the current dimension is shown. No cross-dimension routing or 8:1 scaling |
+| Pathfinding (Phase 3) | A* on a surface block-column grid over explored chunks: step up ≤ 1, drop ≤ 3, avoid lava/deep water; straight-line fallback |
+| Host toggle FR-12 (Phase 4) | Client config file (global switch + per-world/server deny list), no server mod |
+| Map look | Simple grid: explored chunks light, unexplored dark (no terrain colors) |
+| Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
+| Breadcrumb cap | 2000 per dimension, oldest dropped first (configurable) |
+| Explored area | Chunks within 4 chunks (circle) of the player (configurable) |
+| Corrupt save file | Skip broken entries and keep a `.corrupt-<time>` copy; if unreadable, quarantine it and load `.bak` |
+| Broken bed / anchor | Home pin kept but marked `stale` when the player respawns > 16 blocks from it or in another dimension |
+| Keybind | `M`, rebindable under Controls → HomeBound |
+
+## Requirements status
+| ID | Priority | Requirement | Status |
+|---|---|---|---|
+| FR-01 | Must | Track position; breadcrumb every 10 blocks | Done (Phase 1) |
+| FR-02 | Must | Auto World Origin pin; Home / Respawn pin on bed/anchor | Done (Phase 1) |
+| FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 colors, select as destination | Pins done (Phase 2); "select as destination" is Phase 3 |
+| FR-04 | Must | A* route through explored chunks, distance; straight-line fallback | Phase 3 |
+| FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Phase 3 |
+| FR-06 | Must | Map overlay (M): explored chunks, dark unexplored, trail, player + heading, pins | Done (Phase 2) |
+| FR-07 | Must | Same behavior in survival, hardcore, peaceful | Done (nothing depends on game mode) |
+| FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks | Phase 4 |
+| FR-09 | Should | Rename / recolor / delete custom pins; Origin and Home can't be deleted | Done (Phase 2) |
+| FR-10 | Must | Cancel route in one click, HUD clears within 1 s | Phase 3 |
+| FR-11 | Must | Save every pin change immediately to nav_data.json; reload on join | Done (Phase 1) |
+| FR-12 | Could | Host config disables guidance, shows notice | Phase 4 |
+| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Phase 3 |
+| NFR-02 | Must | Local data only; no game/server changes; no cheats | Done |
+| NFR-03 | Must | 100% of pins reload after restart or crash | Done (atomic writes + `.bak`) |
+| NFR-04 | Should | Map opens on demand 100% of the time | Done |
+| NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Phase 3 |
+| NFR-06 | Could | ≤ 2 files to change per Minecraft version update | Partly: Minecraft code isolated in `platform/` |
+| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Phase 4 |
+| NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Phase 4 |
+
+## Phases
+1. **Core, storage, tracking** — done.
+2. **Map overlay and pin management** — done (untested in game at time of writing).
+3. **Pathfinding and live HUD** — route preview card (WF-04), Start / Cancel, HUD (WF-05).
+4. **Rerouting, arrival, host config, contrast and scale checks.**
+
+## Data file: `nav_data.json` (schema version 1)
+Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
+`<game dir>/homebound/servers/<address>/nav_data.json` (multiplayer). Siblings: `.bak` (previous save),
+`.tmp` (during a write), `.corrupt-<time>` (recovery copies).
+```json
+{
+  "version": 1,
+  "nextPinNumber": 2,
+  "pins": [
+    { "id": "uuid", "type": "WORLD_ORIGIN | HOME_RESPAWN | CUSTOM", "name": "World Origin",
+      "dimension": "minecraft:overworld", "x": -48, "y": 79, "z": 64,
+      "color": "#FF42D4F4", "createdAt": 1796175152692, "stale": false }
+  ],
+  "breadcrumbs": { "minecraft:overworld": [ [-58, 76, 71, 1], [-59, 68, 81, 0] ] },
+  "explored":    { "minecraft:overworld": [ [-4, 4], [-3, 4] ] }
+}
+```
+Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]`. A newer `version` is refused, not overwritten.
+
+## Out of scope
+Bedrock / console / mobile editions; teleporting; any change to game mechanics; anything server-side.
+
+## Still undefined (decide before the phase that needs it)
+- Creative / adventure / spectator behavior (currently works the same as survival).
+- Turn-by-turn thresholds for "Turn right in 8 blocks" (Phase 3).
+- Performance baseline hardware and maximum explored area for NFR-01 / NFR-08.
