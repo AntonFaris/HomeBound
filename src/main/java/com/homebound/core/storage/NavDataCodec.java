@@ -76,15 +76,10 @@ public final class NavDataCodec {
         JsonObject explored = new JsonObject();
         for (Map.Entry<String, Set<Long>> e : data.explored().entrySet()) {
             JsonArray list = new JsonArray();
-            Map<Long, Integer> colors = data.chunkColorsOrEmpty(e.getKey());
             for (long key : e.getValue()) {
-                JsonArray chunk = new JsonArray(3);
+                JsonArray chunk = new JsonArray(2);
                 chunk.add(ChunkKey.x(key));
                 chunk.add(ChunkKey.z(key));
-                Integer color = colors.get(key);
-                if (color != null) {
-                    chunk.add(color & 0xFFFFFF); // optional third number: terrain color as RGB
-                }
                 list.add(chunk);
             }
             explored.add(e.getKey(), list);
@@ -232,11 +227,8 @@ public final class NavDataCodec {
                 for (int i = 0; i < chunks.size(); i++) {
                     try {
                         JsonArray a = chunks.get(i).getAsJsonArray();
-                        long key = ChunkKey.pack(a.get(0).getAsInt(), a.get(1).getAsInt());
-                        set.add(key);
-                        if (a.size() >= 3) {
-                            data.chunkColors(e.getKey()).put(key, a.get(2).getAsInt() & 0xFFFFFF);
-                        }
+                        // older files have a third number (a chunk color); the map has its own file now
+                        set.add(ChunkKey.pack(a.get(0).getAsInt(), a.get(1).getAsInt()));
                     } catch (RuntimeException ex) {
                         onSkipped.accept("explored." + e.getKey() + "[" + i + "] (" + ex + ")");
                     }

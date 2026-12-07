@@ -6,8 +6,9 @@
 | `GuidancePolicyTest` | 1 | Global switch; deny list matches whole names ignoring case and spaces |
 | `ScaleTest` | 3 | 200 pins + 2000 winding breadcrumbs (added directly) + 40,000 explored chunks: routing to 100 pins (each < 1 s); everything survives save + reload; 1000 searches < 1 s |
 | `tracking.TrailCompactorTest` | 2 | Straight stretches shrink to their ends and corners stay; segment starts/ends, height changes and the last old point are kept |
-| `map.MapShadingTest` | 3 | 1000 terrain colors (incl. black, water, plants, snow) all keep 4.5:1 with pin edges and the trail after shading; light colors unchanged; averaging |
-| `ui.PaletteContrastTest` | 3 | WCAG math; every text color ≥ 4.5:1 on every surface it is drawn on; markers (trail, pins, portals, player arrow, map route, HUD arrow) ≥ 4.5:1 via edge or body |
+| `map.MapTilesTest` | 6 | Repainting a chunk only counts when it changed; 8 x 8 regions with negative coordinates; ground height lookup; `map.dat` round trip; a broken map file falls back to `.bak`, then to blank; swatches are dyes and old colors snap to the nearest dye |
+| `route.FollowingTheRouteTest` | 3 | Walks routes tick by tick with sideways wobble: a winding trail and a trail that doubles back never reroute and end in arrival; turning round for a few blocks doesn't reroute |
+| `ui.PaletteContrastTest` | 3 | WCAG math; every text color ≥ 4.5:1 on every surface it is drawn on; markers (trail, map route, portals, world route band) ≥ 4.5:1 via edge or body |
 | `route.TrailRouterTest` | 7 | No trail → straight line; follows an L-shaped trail and simplifies it; goes straight when the trail is a huge detour; crossing trails join; trails at different heights don't; 2000-breadcrumb trail plans in < 1 s; simplification keeps ends and corners |
 | `route.TerrainRefinerTest` | 6 | Goes around a lava wall; takes a ramp instead of a 10-block cliff; walkable legs, unknown ground and no grid leave the route untouched; only the part of a long leg inside the grid changes; no way around → unchanged; walks around a pond but swims a river |
 | `route.RouteFollowerTest` | 7 | Remaining distance and upcoming right turn; off-route distance counted; no turn after the last corner; look-ahead wraps corners; progress never goes backwards; left/right/straight angles; HUD bearing matches Minecraft yaw |

@@ -14,12 +14,13 @@ Registered once by `init(modBus)`: itself, `RouteLineRenderer` and `PinMarkerRen
 | `PlayerInteractEvent.RightClickBlock` (client side, local player) | Pass bed / respawn-anchor clicks to `SpawnPointDetector` |
 | `ClientChatReceivedEvent` (system messages) | If it confirms a respawn point, `upsertHome` at the remembered block |
 
-**Route toasts (FR-08)** via `NoticeToast`: "Off route: rerouting / New route from where you are" (pink
-stripe) when `updateRoute` returns `REROUTED`, at most once every 5 s (`REROUTE_TOAST_INTERVAL_MS`);
-"Route resumed / <pin name>" after rejoining; "You have arrived / <pin name>" (pin-colored stripe) on `ARRIVED`.
+**Route toasts (FR-08)** via `NoticeToast` (drawn like a vanilla advancement toast with an item icon):
+"Off route: rerouting / New route from here" (compass) when `updateRoute` returns `REROUTED`, at most once every
+5 s (`REROUTE_TOAST_INTERVAL_MS`); "Route resumed / <pin name>" after rejoining; "Destination Reached / <pin name>"
+(the pin's item) on `ARRIVED`.
 
 **Guidance setting (FR-12):** `GuidancePolicy.isAllowed(guidance.enabled, guidance.disabledWorlds, worldKey)`.
-When it is off, a "Directions are off here / Set in homebound-client.toml" toast shows once, 1 s after
+When it is off, a "Directions are off here / Turned off in settings" toast (barrier icon) shows once, 1 s after
 joining, and again whenever the setting turns off while playing (any active route ends).
 
 **World Origin:** taken from the client level's spawn point. While it still reads exactly 0, 0, 0 it is
@@ -27,35 +28,55 @@ treated as "not sent yet" and retried each tick; after 60 s (1200 ticks) it is a
 
 `registerConfigScreen(context)` (called from `HomeBound`) puts `SettingsScreen` behind the Mods-list Config
 button. `ClientEvents.worldKey()` gives the settings screen the current world key ("" outside a world).
-Each settled tick also runs `TerrainSampler` when `map.terrainColors` is on (marks tracking data dirty).
+Each settled tick also runs `ChunkPainter` (see below). The painted map is saved to `map.dat` with the 30 s
+tracking save and on logout (`MapTileStore`).
 
-**Portal trips (fix #11):** every settled tick remembers the player's dimension and block position. When the next
+**Portal trips:** every settled tick remembers the player's dimension and block position. When the next
 settled position is in another dimension and the player didn't die in between, `session.recordPortal(old, new)`
 runs (log: `HomeBound remembered a portal: ...`). `NEXT_LEG` from `updateRoute` shows the toast
 "Through the portal: on to / <pin name>". A cross-dimension `/tp` also counts as a trip (known gap).
 At login the session gets a `TerrainScanner` as its terrain source.
 
-## `TerrainScanner` (fix #10)
+## `TerrainScanner`
 `around(dim, center)`: null unless `dim` is the loaded level. Otherwise a 129 × 129 `TerrainGrid` around `center`;
-for every column in a loaded chunk it scans down from the `MOTION_BLOCKING` height (at most 48 blocks):
+for every column in a loaded chunk it scans down from the `MOTION_BLOCKING` height (under a roof: from the
+player's height + 3), at most 48 blocks:
 lava, fire, campfires, cactus, magma, powder snow, sweet berry bushes, wither roses → BLOCKED; water → WATER;
 leaves and blocks with no collision (grass, flowers, air) are looked through; the first solid block → GROUND,
 standing height = its y + 1. Runs only when a route is planned (Route button, reroute, resume, next leg).
 
-## `TerrainSampler`
-Each tick, colors up to 4 explored chunks within the explore radius that are loaded and have no color yet.
-A chunk's color = average `MapColor.col` of the top block (`MOTION_BLOCKING` height − 1) at 16 points
-(offsets 2, 6, 10, 14 on each axis); blocks with `MapColor.NONE` are skipped. Colors are stored raw in
-`NavData.chunkColors` and lightened only when drawn (`MapShading`). Chunks explored before this feature get a
-color when the player is near them again.
+## `Ground`
+Ground height for a block column. `surface(...)` scans down from `MOTION_BLOCKING` through leaves, logs and
+blocks without collision (water counts as ground). `near(..., refY)` finds a floor near a height (caves, the
+Nether). `at(...)` picks between them; `isUnderground(...)` is true under a roof or more than 4 blocks below
+the surface. Used by the route line, pins dropped on the map and `ChunkPainter`.
+
+## `map/ChunkPainter`, `map/MapTextures`, `map/PinLook`
+`ChunkPainter.tick(...)` paints up to 2 never-painted explored chunks near the player per tick (closest first)
+and repaints one more in a sweep around the player. Painting follows the vanilla map item: the top block with a
+map color per column (`WORLD_SURFACE`), shaded by height against the column to the north, water shaded by depth;
+under a roof it maps the floor at the player's height. Each column also keeps `Ground.surface` for pins.
+`MapTextures` keeps one 128 x 128 `DynamicTexture` per 8 x 8 chunk region, re-uploaded when `MapTiles.stamp`
+changes, at most 512 (least recently drawn freed). `PinLook`: World Origin = compass item / red pointer marker,
+Home = bed (respawn anchor outside the overworld) / house marker, custom pins = banner item / banner marker in the
+pin's dye color.
 
 ## `PinMarkerRenderer`
 On `AFTER_TRANSLUCENT_BLOCKS`, if `markers.enabled`, directions are allowed (FR-12) and F1 isn't hiding the GUI:
-for every pin in the current dimension within `markers.range` blocks (horizontal):
-- A 48-block vertical beam from the pin up, in the pin's color: faint with no depth test (shows through
-  blocks), then solid and depth-tested. Uses `RouteLineRenderer.pass`.
-- A label "Name · N blocks" 2.5 blocks above the pin, facing the camera, white on `Palette.LABEL_BG`, drawn
-  see-through. It grows with distance (up to ×6) so far pins stay readable.
+for every pin in the current dimension within `markers.range` blocks (horizontal, more than 2 away):
+- A vanilla beacon beam (`BeaconRenderer.renderBeaconBeam`), 256 blocks tall, in the pin's dye color. Stale pins
+  get no beam.
+- A name tag "Name · N blocks" 2.2 blocks above the pin, drawn with no depth test so it stays solid white even
+  behind blocks (a depth-tested pass split the tag wherever a block edge crossed it). The dark box is drawn
+  first and the text second, because `Font` puts its own box on top of the letters. It grows with distance (up to
+  x6) so far pins stay readable.
+
+## `RouteLineRenderer`
+Rebuilt on the client tick (when the route changes, the player moves 2+ blocks, or every 10 ticks): points every
+block along the route within 80 blocks, each put on the ground with `Ground.at` (surface when the player is under
+the sky, a floor near the route's height otherwise). A step of a block or more becomes a flat piece plus a jump,
+like stairs. Drawn on `AFTER_TRANSLUCENT_BLOCKS` as a red band with a dark edge and white chevrons sliding
+towards the destination; a faint copy shows through blocks, except within 8 blocks of the camera.
 
 ## `StorageLocator`
 - Singleplayer / LAN host: `<world folder>/homebound/nav_data.json`.

@@ -15,8 +15,8 @@ State: the map's screen rectangle (`setArea(left, top, right, bottom)`), the wor
 
 Default zoom: 1 pixel per block. At minimum zoom a chunk is 2 px; at maximum a block is 8 px.
 
-## `MapShading` (terrain colors)
-- `forMap(rgb)`: the color drawn for a chunk whose sampled terrain color is `rgb`. Mixed towards white in
-  5 % steps until it has ≥ 4.5:1 against both `Palette.OUTLINE` (pin edges) and `Palette.TRAIL`; light colors
-  are returned unchanged. Always opaque.
-- `average(colors, count)`: per-channel average of the first `count` RGB values; `count` 0 → plain explored tan.
+## `MapTiles`
+Block-level map data, kept like a vanilla map item: per explored chunk 256 packed map color bytes
+(`color id * 4 + brightness`, 0 = nothing) and 256 ground heights. Grouped for drawing into 8 x 8 chunk regions
+(128 x 128 pixels). `put` ignores a repaint that changed nothing and otherwise bumps the region's `stamp`;
+`height(dim, x, z)` gives the saved ground height or `NO_HEIGHT`. Saved by `storage/MapTileStore` to `map.dat`.

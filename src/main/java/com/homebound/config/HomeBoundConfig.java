@@ -10,7 +10,6 @@ public final class HomeBoundConfig {
     public static final ForgeConfigSpec.IntValue BREADCRUMB_SPACING;
     public static final ForgeConfigSpec.IntValue BREADCRUMB_CAP;
     public static final ForgeConfigSpec.IntValue EXPLORE_RADIUS;
-    public static final ForgeConfigSpec.BooleanValue TERRAIN_COLORS;
     public static final ForgeConfigSpec.BooleanValue MARKERS_ENABLED;
     public static final ForgeConfigSpec.IntValue MARKER_RANGE;
     public static final ForgeConfigSpec.BooleanValue GUIDANCE_ENABLED;
@@ -30,9 +29,6 @@ public final class HomeBoundConfig {
         EXPLORE_RADIUS = b
                 .comment("Chunks around the player (radius) that count as explored on the map.")
                 .defineInRange("exploreRadius", 4, 1, 16);
-        TERRAIN_COLORS = b
-                .comment("Color explored chunks by their terrain (lightened so pins and the trail stay readable).")
-                .define("terrainColors", true);
         b.pop();
         b.push("markers");
         MARKERS_ENABLED = b

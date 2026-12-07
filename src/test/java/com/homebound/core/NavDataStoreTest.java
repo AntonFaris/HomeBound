@@ -25,7 +25,7 @@ class NavDataStoreTest {
 
     private static NavData sample() {
         NavData data = new NavData();
-        data.pins().add(Pin.create(PinType.WORLD_ORIGIN, "World Origin", "minecraft:overworld", 10, 64, -20, PinColors.CYAN));
+        data.pins().add(Pin.create(PinType.WORLD_ORIGIN, "World Origin", "minecraft:overworld", 10, 64, -20, PinColors.LIGHT_BLUE));
         Pin home = Pin.create(PinType.HOME_RESPAWN, "Home / Respawn", "minecraft:the_nether", -5, 70, 300, PinColors.ORANGE);
         home.setStale(true);
         data.pins().add(home);
@@ -81,7 +81,6 @@ class NavDataStoreTest {
         data.explored("minecraft:overworld").add(ChunkKey.pack(-3, 7));
         data.explored("minecraft:overworld").add(ChunkKey.pack(0, 0));
         data.explored("minecraft:the_nether").add(ChunkKey.pack(12, -40));
-        data.chunkColors("minecraft:overworld").put(ChunkKey.pack(-3, 7), 0x4040FF);
         try (NavDataStore store = new NavDataStore(file)) {
             store.saveSync(data);
         }
@@ -89,7 +88,7 @@ class NavDataStoreTest {
         String json = Files.readString(file);
         assertTrue(json.contains("[10, 65, 0, 0]"), "breadcrumb written on one line");
         assertTrue(json.contains("[12, -40]"), "explored chunk written on one line");
-        assertTrue(json.contains("[-3, 7, 4210943]"), "terrain color written as a third number");
+        assertTrue(json.contains("[-3, 7]"));
         assertTrue(json.contains("\"Base [1,2]\""), "pin names are never reformatted");
 
         NavData loaded;
@@ -99,9 +98,18 @@ class NavDataStoreTest {
         assertEquals(2, loaded.exploredOrEmpty("minecraft:overworld").size());
         assertTrue(loaded.isExplored("minecraft:overworld", -3, 7));
         assertTrue(loaded.isExplored("minecraft:the_nether", 12, -40));
-        assertEquals(0x4040FF, loaded.chunkColorsOrEmpty("minecraft:overworld").get(ChunkKey.pack(-3, 7)), "terrain color kept");
-        assertFalse(loaded.chunkColorsOrEmpty("minecraft:overworld").containsKey(ChunkKey.pack(0, 0)), "no color stays no color");
         assertEquals("Base [1,2]", loaded.pins().get(3).name());
+    }
+
+    @Test
+    void oldFilesWithChunkColorsStillLoad() throws Exception {
+        Path file = dir.resolve("nav_data.json");
+        Files.writeString(file, "{\"version\": 1, \"explored\": {\"minecraft:overworld\": [[-3, 7, 4210943], [0, 0]]}}");
+        try (NavDataStore store = new NavDataStore(file)) {
+            NavData loaded = store.load();
+            assertTrue(loaded.isExplored("minecraft:overworld", -3, 7));
+            assertTrue(loaded.isExplored("minecraft:overworld", 0, 0));
+        }
     }
 
     @Test

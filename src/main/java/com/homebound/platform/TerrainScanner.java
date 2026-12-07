@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 
 /**
- * Fix #10: reads the ground around a point from the loaded chunks into a {@link TerrainGrid}, so the route
+ * Reads the ground around a point from the loaded chunks into a {@link TerrainGrid}, so the route
  * near the player goes around lava, cactus, cliffs and lakes. Only the surface is read (caves are ignored);
  * unloaded columns stay unknown. Runs only when a route is planned (Route, reroute, resume, next leg).
  */
@@ -34,18 +34,20 @@ final class TerrainScanner implements TerrainSource {
         int cz = (int) Math.floor(center.z());
         TerrainGrid grid = new TerrainGrid(cx - RADIUS, cz - RADIUS, RADIUS * 2 + 1);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // under a roof (the Nether) the height map is the bedrock ceiling, so start at the player instead
+        int startY = level.dimensionType().hasCeiling() ? (int) Math.floor(center.y()) + 3 : Integer.MIN_VALUE;
         for (int x = cx - RADIUS; x <= cx + RADIUS; x++) {
             for (int z = cz - RADIUS; z <= cz + RADIUS; z++) {
                 if (level.hasChunk(x >> 4, z >> 4)) {
-                    scanColumn(level, grid, pos, x, z);
+                    scanColumn(level, grid, pos, x, z, startY);
                 }
             }
         }
         return grid;
     }
 
-    private static void scanColumn(ClientLevel level, TerrainGrid grid, BlockPos.MutableBlockPos pos, int x, int z) {
-        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+    private static void scanColumn(ClientLevel level, TerrainGrid grid, BlockPos.MutableBlockPos pos, int x, int z, int startY) {
+        int top = startY != Integer.MIN_VALUE ? startY : level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         int bottom = Math.max(level.getMinBuildHeight(), top - MAX_SCAN_DOWN);
         for (int y = top - 1; y >= bottom; y--) {
             pos.set(x, y, z);

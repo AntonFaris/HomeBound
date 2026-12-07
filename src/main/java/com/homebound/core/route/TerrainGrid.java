@@ -3,7 +3,7 @@ package com.homebound.core.route;
 import java.util.Arrays;
 
 /**
- * A snapshot of the ground around the player, one cell per block column (fix #10). Filled by the platform
+ * A snapshot of the ground around the player, one cell per block column. Filled by the platform
  * layer from the loaded chunks; columns it couldn't read stay {@link #UNKNOWN}.
  */
 public final class TerrainGrid {

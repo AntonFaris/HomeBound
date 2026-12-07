@@ -12,14 +12,9 @@ displayURL="https://github.com/AntonFaris/HomeBound"
 credits="CSCI 380, Group 12"
 description='''${mod_description}
 
- • Press M for a map of everywhere you've explored, colored by terrain
- • World Origin and Home / Respawn are pinned for you; add your own named, colored pins
- • Pick a pin, press Route, then Start: an arrow, distance and turns appear on screen
- • A line on the ground and beams over nearby pins show the way
- • Follows your own trail, avoids lava and cliffs, and goes through portals you've used
- • Client-side only: no server mod, no cheats, works anywhere
-
-Settings: open the map and press Settings, or use the Config button here.'''
+Press M for a vanilla-style map of everywhere you've explored. World Origin and your bed are pinned for you,
+and you can add your own banner pins. Pick one, press Set Route and Start, and an arrow on screen plus a path
+on the ground take you there. Client-side only: servers don't need it and nothing is changed in the game.'''
 # client-only, servers don't need it installed
 displayTest="IGNORE_ALL_VERSION"
 

@@ -12,7 +12,7 @@ import java.util.List;
  * @param usesTrail  true if part of the route follows the player's breadcrumbs;
  *                   false means the straight-line fallback (no useful trail)
  * @param viaPortal  true if this route ends at a portal the player used, because the pin is in another
- *                   dimension (fix #11); after the player goes through, the next leg is planned
+ *                   dimension; after the player goes through, the next leg is planned
  */
 public record Route(String pinId, String dimension, List<Point> points, double length, boolean usesTrail,
                     boolean viaPortal) {

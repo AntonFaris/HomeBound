@@ -3,6 +3,7 @@ package com.homebound.platform;
 import com.homebound.HomeBound;
 import com.homebound.core.NavSession;
 import com.homebound.core.route.Point;
+import com.homebound.core.route.Route;
 import com.homebound.core.route.RouteFollower;
 import com.homebound.core.ui.Palette;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -16,98 +17,138 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Draws the active route as a line on the ground in the world (FR-05 "ground route line").
- * Only the part near the player is drawn, in three passes so it stays visible on any terrain:
- * <ol>
- *   <li>a faint pink copy with no depth test, so the route shows through hills and walls;</li>
- *   <li>a wide dark edge (stands out on light ground: sand, snow, pink blocks);</li>
- *   <li>the bright pink line on top (stands out on dark ground).</li>
- * </ol>
+ * The route on the ground in the world (FR-05): a red band with a dark edge and white chevrons that slide
+ * towards the destination. It follows the real ground block by block, so it lies on the grass instead of
+ * cutting through hills or floating over trees, and a faint copy shows through anything in the way.
  */
 final class RouteLineRenderer {
-    /** Only draw route pieces within this many blocks of the player. */
-    private static final double DRAW_DISTANCE = 96;
-    /** Long legs are split into pieces this long so the line can follow the ground. */
-    private static final double PIECE_LENGTH = 2.0;
-    /** Snap to the ground height only if it is this close to the route's own height (avoids treetops / cave ceilings). */
-    private static final int MAX_SNAP = 4;
-    private static final float LIFT = 0.15f;
-    private static final int R = Palette.ROUTE >> 16 & 0xFF;
-    private static final int G = Palette.ROUTE >> 8 & 0xFF;
-    private static final int B = Palette.ROUTE & 0xFF;
-    private static final int A = 0xFF;
-    /** Alpha of the see-through copy (pass 1). */
-    private static final int THROUGH_ALPHA = 0x55;
-    /** Alpha of the dark edge (pass 2). */
-    private static final int EDGE_ALPHA = 0xB0;
-    private static final float THROUGH_WIDTH = 2.0f;
-    private static final float EDGE_WIDTH = 7.0f;
-    private static final float LINE_WIDTH = 3.5f;
+    private static final double DRAW_DISTANCE = 80;
+    private static final double STEP = 1.0;
+    private static final float LIFT = 0.07f;
+    private static final float EDGE = 0.34f;
+    private static final float BAND = 0.22f;
+    private static final double CHEVRON_SPACING = 2.0;
+    private static final double CHEVRON_SPEED = 2.5; // blocks per second
+    private static final double THROUGH_FROM = 8;
+
+    // ground-hugging points near the player, rebuilt a few times a second (x, y, z, distance along)
+    private List<double[]> path = List.of();
+    private Route builtFor;
+    private int builtAtX = Integer.MIN_VALUE;
+    private int builtAtZ;
+    private int ticks;
+
+    /** Called every client tick. Rebuilding on the tick keeps the per-frame work to drawing. */
+    void update(ClientLevel level, LocalPlayer player, NavSession session) {
+        RouteFollower follower = session == null ? null : session.activeRoute();
+        if (follower == null || !session.guidanceAllowed()
+                || !follower.route().dimension().equals(level.dimension().location().toString())) {
+            path = List.of();
+            builtFor = null;
+            return;
+        }
+        Route route = follower.route();
+        int bx = player.getBlockX();
+        int bz = player.getBlockZ();
+        boolean moved = Math.abs(bx - builtAtX) + Math.abs(bz - builtAtZ) >= 2;
+        if (route == builtFor && !moved && ++ticks < 10) {
+            return;
+        }
+        ticks = 0;
+        builtFor = route;
+        builtAtX = bx;
+        builtAtZ = bz;
+        path = build(level, player, route.points());
+    }
+
+    private static List<double[]> build(ClientLevel level, LocalPlayer player, List<Point> points) {
+        List<double[]> out = new ArrayList<>();
+        boolean underground = Ground.isUnderground(level, player.getX(), player.getY(), player.getZ());
+        double px = player.getX();
+        double pz = player.getZ();
+        double along = 0;
+        for (int s = 0; s < points.size() - 1; s++) {
+            Point a = points.get(s);
+            Point b = points.get(s + 1);
+            double len = a.distanceTo(b);
+            if (len < 1e-6) {
+                continue;
+            }
+            int pieces = Math.max(1, (int) Math.ceil(len / STEP));
+            for (int i = (s == 0 ? 0 : 1); i <= pieces; i++) {
+                double t = (double) i / pieces;
+                double x = a.x() + t * (b.x() - a.x());
+                double z = a.z() + t * (b.z() - a.z());
+                double d = along + t * len;
+                if (Point.distance(px, pz, x, z) > DRAW_DISTANCE) {
+                    if (!out.isEmpty() && out.get(out.size() - 1) != null) {
+                        out.add(null); // gap: the route leaves the drawn area here
+                    }
+                    continue;
+                }
+                // the route's own height is only a hint; the ground decides
+                int refY = (int) Math.floor(underground ? a.y() + t * (b.y() - a.y()) : player.getY());
+                int y = Ground.at(level, (int) Math.floor(x), (int) Math.floor(z), refY, underground);
+                double[] last = out.isEmpty() ? null : out.get(out.size() - 1);
+                if (last != null && Math.abs(last[1] - LIFT - y) >= 1) {
+                    // a step up or down: stay flat to the edge, then continue on the new level
+                    double mx = (last[0] + x) / 2;
+                    double mz = (last[2] + z) / 2;
+                    double md = (last[3] + d) / 2;
+                    out.add(new double[]{mx, last[1], mz, md});
+                    out.add(new double[]{mx, y + LIFT, mz, md});
+                }
+                out.add(new double[]{x, y + LIFT, z, d});
+            }
+            along += len;
+        }
+        return out;
+    }
 
     @SubscribeEvent
     public void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        NavSession session = ClientEvents.session();
-        LocalPlayer player = mc.player;
-        ClientLevel level = mc.level;
-        if (session == null || player == null || level == null) {
-            return;
-        }
-        RouteFollower follower = session.activeRoute();
-        if (follower == null || !follower.route().dimension().equals(level.dimension().location().toString())) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || path.size() < 2) {
             return;
         }
         try {
-            draw(event, level, player, follower.route().points());
+            draw(event);
         } catch (Exception e) {
             HomeBound.LOGGER.error("HomeBound route line failed", e);
         }
     }
 
-    private static void draw(RenderLevelStageEvent event, ClientLevel level, LocalPlayer player, List<Point> points) {
-        List<float[]> segments = collectSegments(level, player, points);
-        if (segments.isEmpty()) {
-            return;
-        }
+    private void draw(RenderLevelStageEvent event) {
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f matrix = pose.last().pose();
-        Matrix3f normal = pose.last().normal();
+        Matrix4f m = pose.last().pose();
+        double time = (Minecraft.getInstance().level.getGameTime() + event.getPartialTick()) / 20.0;
 
-        RenderSystem.setShader(GameRenderer::getRendertypeLinesShader);
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
         try {
-            // 1) Faint copy that shows through blocks.
+            // a faint copy that shows through hills and walls
             RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            pass(segments, matrix, normal, THROUGH_WIDTH, R, G, B, THROUGH_ALPHA);
-            // 2) Dark edge, hidden by terrain in front; doesn't write depth so pass 3 always lands on top of it.
+            band(m, EDGE, 0, 0x38, Palette.ROUTE, cam, THROUGH_FROM);
             RenderSystem.enableDepthTest();
-            pass(segments, matrix, normal, EDGE_WIDTH, 0, 0, 0, EDGE_ALPHA);
-            // 3) The bright line.
-            RenderSystem.depthMask(true);
-            pass(segments, matrix, normal, LINE_WIDTH, R, G, B, A);
+            band(m, EDGE, 0, 0xB0, Palette.OUTLINE, cam, 0);
+            band(m, BAND, 0.005f, 0xFF, Palette.ROUTE, cam, 0);
+            chevrons(m, time);
         } finally {
-            RenderSystem.lineWidth(1.0f);
-            RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
@@ -115,86 +156,82 @@ final class RouteLineRenderer {
         }
     }
 
-    /** The route near the player as {from x, y, z, to x, y, z} pieces, following the ground. */
-    private static List<float[]> collectSegments(ClientLevel level, LocalPlayer player, List<Point> points) {
-        List<float[]> segments = new ArrayList<>();
-        double px = player.getX();
-        double pz = player.getZ();
-        for (int s = 0; s < points.size() - 1; s++) {
-            Point a = points.get(s);
-            Point b = points.get(s + 1);
-            double len = a.distanceTo(b);
-            if (len < 1e-6 || segmentDistance(px, pz, a, b) > DRAW_DISTANCE) {
+    // pieces closer to the camera than minDistance are left out (the see-through copy would fill the screen)
+    private void band(Matrix4f m, float half, float lift, int alpha, int rgb, Vec3 cam, double minDistance) {
+        int r = rgb >> 16 & 0xFF;
+        int g = rgb >> 8 & 0xFF;
+        int b = rgb & 0xFF;
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i + 1 < path.size(); i++) {
+            double[] p = path.get(i);
+            double[] q = path.get(i + 1);
+            if (p == null || q == null || Point.distance(cam.x, cam.z, p[0], p[2]) < minDistance) {
                 continue;
             }
-            int pieces = Math.max(1, (int) Math.ceil(len / PIECE_LENGTH));
-            float[] prev = null;
-            for (int i = 0; i <= pieces; i++) {
-                double t = (double) i / pieces;
-                double x = a.x() + t * (b.x() - a.x());
-                double z = a.z() + t * (b.z() - a.z());
-                if (Point.distance(px, pz, x, z) > DRAW_DISTANCE) {
-                    prev = null; // skip the far parts of long legs
-                    continue;
-                }
-                float[] next = groundPoint(level, a, b, t);
-                if (prev != null) {
-                    segments.add(new float[]{prev[0], prev[1], prev[2], next[0], next[1], next[2]});
-                }
-                prev = next;
-            }
-        }
-        return segments;
-    }
-
-    /**
-     * Draws {from x, y, z, to x, y, z} line pieces in one color and width with the vanilla lines shader.
-     * The caller sets the shader, blend and depth state first (also used by {@link PinMarkerRenderer}).
-     */
-    static void pass(List<float[]> segments, Matrix4f matrix, Matrix3f normal, float width,
-                             int r, int g, int b, int a) {
-        RenderSystem.lineWidth(width);
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
-        for (float[] seg : segments) {
-            float dx = seg[3] - seg[0];
-            float dy = seg[4] - seg[1];
-            float dz = seg[5] - seg[2];
-            float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (len < 1e-4f) {
+            double dx = q[0] - p[0];
+            double dz = q[2] - p[2];
+            double len = Math.sqrt(dx * dx + dz * dz);
+            if (len < 1e-4) {
                 continue;
             }
-            dx /= len;
-            dy /= len;
-            dz /= len;
-            builder.vertex(matrix, seg[0], seg[1], seg[2]).color(r, g, b, a).normal(normal, dx, dy, dz).endVertex();
-            builder.vertex(matrix, seg[3], seg[4], seg[5]).color(r, g, b, a).normal(normal, dx, dy, dz).endVertex();
+            float nx = (float) (-dz / len * half);
+            float nz = (float) (dx / len * half);
+            float py = (float) p[1] + lift;
+            float qy = (float) q[1] + lift;
+            buf.vertex(m, (float) p[0] - nx, py, (float) p[2] - nz).color(r, g, b, alpha).endVertex();
+            buf.vertex(m, (float) p[0] + nx, py, (float) p[2] + nz).color(r, g, b, alpha).endVertex();
+            buf.vertex(m, (float) q[0] + nx, qy, (float) q[2] + nz).color(r, g, b, alpha).endVertex();
+            buf.vertex(m, (float) q[0] - nx, qy, (float) q[2] - nz).color(r, g, b, alpha).endVertex();
         }
-        BufferUploader.drawWithShader(builder.end());
+        BufferUploader.drawWithShader(buf.end());
     }
 
-    /** The point a fraction {@code t} along a-b, nudged onto the ground when that's sensible. */
-    private static float[] groundPoint(ClientLevel level, Point a, Point b, double t) {
-        double x = a.x() + t * (b.x() - a.x());
-        double y = a.y() + t * (b.y() - a.y());
-        double z = a.z() + t * (b.z() - a.z());
-        int bx = (int) Math.floor(x);
-        int bz = (int) Math.floor(z);
-        if (level.hasChunk(bx >> 4, bz >> 4)) {
-            int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-            if (Math.abs(ground - y) <= MAX_SNAP) {
-                y = ground;
+    // small white arrows on the band, sliding forward so the way to go is obvious at a glance
+    private void chevrons(Matrix4f m, double time) {
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        double offset = (time * CHEVRON_SPEED) % CHEVRON_SPACING;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            double[] p = path.get(i);
+            double[] q = path.get(i + 1);
+            if (p == null || q == null) {
+                continue;
+            }
+            double first = Math.ceil((p[3] - offset) / CHEVRON_SPACING) * CHEVRON_SPACING + offset;
+            for (double d = first; d < q[3]; d += CHEVRON_SPACING) {
+                double t = (d - p[3]) / (q[3] - p[3]);
+                chevron(buf, m, p, q, t);
             }
         }
-        return new float[]{(float) x, (float) y + LIFT, (float) z};
+        BufferUploader.drawWithShader(buf.end());
     }
 
-    /** Horizontal distance from (px, pz) to the segment a-b. */
-    private static double segmentDistance(double px, double pz, Point a, Point b) {
-        double abx = b.x() - a.x();
-        double abz = b.z() - a.z();
-        double lenSq = abx * abx + abz * abz;
-        double t = lenSq == 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x()) * abx + (pz - a.z()) * abz) / lenSq));
-        return Point.distance(px, pz, a.x() + t * abx, a.z() + t * abz);
+    private static void chevron(BufferBuilder buf, Matrix4f m, double[] p, double[] q, double t) {
+        double dx = q[0] - p[0];
+        double dz = q[2] - p[2];
+        double len = Math.sqrt(dx * dx + dz * dz);
+        if (len < 1e-4) {
+            return;
+        }
+        float fx = (float) (dx / len);
+        float fz = (float) (dz / len);
+        float x = (float) (p[0] + t * dx);
+        float y = (float) (p[1] + t * (q[1] - p[1])) + 0.01f;
+        float z = (float) (p[2] + t * dz);
+        float w = 0.16f;  // half width of the arrow
+        float l = 0.14f;  // how far the tip sticks out
+        float th = 0.06f; // stroke thickness
+        // two arms of a ">" pointing along (fx, fz)
+        for (int side = -1; side <= 1; side += 2) {
+            float sx = -fz * w * side;
+            float sz = fx * w * side;
+            float tipX = x + fx * l;
+            float tipZ = z + fz * l;
+            buf.vertex(m, x + sx, y, z + sz).color(255, 255, 255, 230).endVertex();
+            buf.vertex(m, tipX, y, tipZ).color(255, 255, 255, 230).endVertex();
+            buf.vertex(m, tipX - fx * th, y, tipZ - fz * th).color(255, 255, 255, 230).endVertex();
+            buf.vertex(m, x + sx - fx * th, y, z + sz - fz * th).color(255, 255, 255, 230).endVertex();
+        }
     }
 }

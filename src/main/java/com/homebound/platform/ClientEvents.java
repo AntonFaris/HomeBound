@@ -4,12 +4,16 @@ import com.homebound.HomeBound;
 import com.homebound.config.HomeBoundConfig;
 import com.homebound.core.GuidancePolicy;
 import com.homebound.core.NavSession;
+import com.homebound.core.map.MapTiles;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.NavData;
+import com.homebound.core.storage.MapTileStore;
 import com.homebound.core.storage.NavDataStore;
 import com.homebound.core.route.Point;
 import com.homebound.core.route.RouteFollower;
-import com.homebound.core.ui.Palette;
+import com.homebound.platform.map.ChunkPainter;
+import com.homebound.platform.map.MapTextures;
+import com.homebound.platform.map.PinLook;
 import com.homebound.platform.ui.MapScreen;
 import com.homebound.platform.ui.NoticeToast;
 import com.homebound.platform.ui.RouteHud;
@@ -19,6 +23,8 @@ import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -49,9 +55,13 @@ public final class ClientEvents {
     private static ClientEvents instance;
 
     private final SpawnPointDetector spawnDetector = new SpawnPointDetector();
-    private final TerrainSampler terrainSampler = new TerrainSampler();
+    private final ChunkPainter painter = new ChunkPainter();
+    private final MapTextures mapTextures = new MapTextures();
+    private final RouteLineRenderer routeLine = new RouteLineRenderer();
     private NavDataStore store;
     private NavSession session;
+    private MapTileStore tileStore;
+    private MapTiles tiles;
     /** FR-12: this world's name for the {@code guidance.disabledWorlds} config list. */
     private String worldKey = "";
     private int ticksSinceLogin;
@@ -62,7 +72,7 @@ public final class ClientEvents {
     private boolean trackingDirty;
     private long lastTrackingSave;
     private long lastRerouteToast;
-    /** Fix #11: where the player last stood (settled), to record a portal trip when the dimension changes. */
+    /** Where the player last stood (settled), to record a portal trip when the dimension changes. */
     private String lastDimension;
     private int lastX;
     private int lastY;
@@ -77,7 +87,7 @@ public final class ClientEvents {
         if (instance == null) {
             instance = new ClientEvents();
             MinecraftForge.EVENT_BUS.register(instance);
-            MinecraftForge.EVENT_BUS.register(new RouteLineRenderer());
+            MinecraftForge.EVENT_BUS.register(instance.routeLine);
             MinecraftForge.EVENT_BUS.register(new PinMarkerRenderer());
             modBus.addListener(KeyBindings::onRegister);
             modBus.addListener(ClientEvents::onRegisterOverlays);
@@ -112,6 +122,8 @@ public final class ClientEvents {
             NavDataStore newStore = new NavDataStore(file);
             NavData data = newStore.load();
             store = newStore;
+            tileStore = new MapTileStore(file.resolveSibling("map.dat"));
+            tiles = tileStore.load();
             session = new NavSession(data,
                     HomeBoundConfig.BREADCRUMB_SPACING::get,
                     HomeBoundConfig.BREADCRUMB_CAP::get,
@@ -158,7 +170,7 @@ public final class ClientEvents {
         try {
             while (KeyBindings.OPEN_MAP.consumeClick()) {
                 if (mc.screen == null) {
-                    mc.setScreen(new MapScreen(session));
+                    mc.setScreen(new MapScreen(session, tiles, mapTextures));
                 }
             }
 
@@ -178,12 +190,11 @@ public final class ClientEvents {
                 if (session.exploration().onPosition(dimension, player.getX(), player.getZ())) {
                     trackingDirty = true;
                 }
-                if (HomeBoundConfig.TERRAIN_COLORS.get() && terrainSampler.sampleAround(session.data(), level, dimension,
-                        player.getX(), player.getZ(), HomeBoundConfig.EXPLORE_RADIUS.get())) {
-                    trackingDirty = true;
-                }
+                painter.tick(tiles, session.data().exploredOrEmpty(dimension), level, dimension,
+                        player.getX(), player.getY(), player.getZ(), HomeBoundConfig.EXPLORE_RADIUS.get());
 
                 updateRoute(dimension, player);
+                routeLine.update(level, player, session);
 
                 if (pendingRespawnCheck) {
                     pendingRespawnCheck = false;
@@ -192,7 +203,7 @@ public final class ClientEvents {
             }
 
             long now = System.currentTimeMillis();
-            if (trackingDirty && now - lastTrackingSave >= TRACKING_SAVE_INTERVAL_MS) {
+            if ((trackingDirty || tiles.isDirty()) && now - lastTrackingSave >= TRACKING_SAVE_INTERVAL_MS) {
                 saveNow(now);
             }
         } catch (Exception e) {
@@ -207,7 +218,7 @@ public final class ClientEvents {
         if (active == null) {
             // A route saved before leaving the world comes back once the player is in the pin's dimension.
             session.resumeRoute(dimension, here).ifPresent(pin -> NoticeToast.show(
-                    Component.translatable("toast.homebound.resumed"), Component.literal(pin.name()), pin.color()));
+                    Component.translatable("toast.homebound.resumed"), Component.literal(pin.name()), PinLook.item(pin)));
             return;
         }
         Pin destination = session.findById(active.route().pinId()).orElse(null);
@@ -217,19 +228,19 @@ public final class ClientEvents {
                 if (now - lastRerouteToast >= REROUTE_TOAST_INTERVAL_MS) {
                     lastRerouteToast = now;
                     NoticeToast.show(Component.translatable("toast.homebound.rerouted"),
-                            Component.translatable("toast.homebound.rerouted.detail"), Palette.ROUTE);
+                            Component.translatable("toast.homebound.rerouted.detail"), new ItemStack(Items.COMPASS));
                 }
             }
             case NEXT_LEG -> {
                 if (destination != null) {
                     NoticeToast.show(Component.translatable("toast.homebound.next_leg"),
-                            Component.literal(destination.name()), destination.color());
+                            Component.literal(destination.name()), PinLook.item(destination));
                 }
             }
             case ARRIVED -> {
                 if (destination != null) {
                     NoticeToast.show(Component.translatable("toast.homebound.arrived"),
-                            Component.literal(destination.name()), destination.color());
+                            Component.literal(destination.name()), PinLook.item(destination));
                 }
             }
             case NONE -> {
@@ -237,7 +248,7 @@ public final class ClientEvents {
         }
     }
 
-    /** Fix #11: a settled position in a new dimension (not after a death) records the portal trip. */
+    /** A settled position in a new dimension (not after a death) records the portal trip. */
     private void trackPortals(String dimension, LocalPlayer player) {
         int x = (int) Math.floor(player.getX());
         int y = (int) Math.floor(player.getY());
@@ -272,7 +283,7 @@ public final class ClientEvents {
         if (!allowed) {
             // Shown once after joining a world where guidance is off, and whenever it gets turned off.
             NoticeToast.show(Component.translatable("toast.homebound.guidance_off"),
-                    Component.translatable("toast.homebound.guidance_off.detail"), Palette.STATUS);
+                    Component.translatable("toast.homebound.guidance_off.detail"), new ItemStack(Items.BARRIER));
         }
     }
 
@@ -347,6 +358,9 @@ public final class ClientEvents {
 
     private void saveNow(long now) {
         store.saveAsync(session.data());
+        if (tiles.isDirty()) {
+            tileStore.saveAsync(tiles);
+        }
         trackingDirty = false;
         lastTrackingSave = now;
     }
@@ -359,10 +373,23 @@ public final class ClientEvents {
                 HomeBound.LOGGER.error("HomeBound failed to save on logout", e);
             }
         }
+        if (tiles != null && tileStore != null) {
+            try {
+                tileStore.saveSync(tiles);
+            } catch (Exception e) {
+                HomeBound.LOGGER.error("HomeBound failed to save the map on logout", e);
+            }
+        }
         if (store != null) {
             store.close();
         }
+        if (tileStore != null) {
+            tileStore.close();
+        }
+        mapTextures.clear();
         session = null;
         store = null;
+        tileStore = null;
+        tiles = null;
     }
 }

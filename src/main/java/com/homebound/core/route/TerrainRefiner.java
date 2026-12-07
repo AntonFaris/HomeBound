@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.PriorityQueue;
 
 /**
- * Fix #10: makes the part of a route near the player follow the real ground. Every leg (or the part of a
+ * makes the part of a route near the player follow the real ground. Every leg (or the part of a
  * leg) inside the {@link TerrainGrid} that can't be walked in a straight line — lava, cactus, a cliff more
  * than 1 block up or 3 down, open water — is replaced by a grid A* path around the obstacle, then smoothed
  * back into a few straight lines. Legs outside the grid, and legs with no way around, stay as they were.

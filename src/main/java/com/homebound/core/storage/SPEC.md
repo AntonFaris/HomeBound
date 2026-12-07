@@ -9,8 +9,7 @@
   - Otherwise loads entry by entry. Skips and reports: pins with missing/invalid fields or unknown type;
     duplicate pin ids; a second WORLD_ORIGIN or HOME_RESPAWN; malformed breadcrumbs or explored chunks;
     sections of the wrong type; an invalid `nextPinNumber` or `activeRoute`.
-  - Explored chunks are `[cx, cz]` or `[cx, cz, rgb]` (terrain color). Older files have only two numbers and
-    load fine; chunks without a color just draw plain.
+  - Explored chunks are `[cx, cz]`. Older files may have a third number (a chunk color); it's ignored.
   - `portals` is an optional list of `{from, fx, fy, fz, to, tx, ty, tz}` objects; broken entries are skipped
     like pins.
   - `activeRoute` (pin id string) is optional and only written while a route is active; files without it
@@ -29,3 +28,9 @@ Files next to `nav_data.json`: `.tmp`, `.bak`, `.corrupt-<epoch ms>`.
 
 Write sequence: create folders → write `.tmp` → copy current file to `.bak` → atomic move `.tmp` → file.
 A write failure is logged once (until the next success); data stays in memory and the next save retries.
+
+## `MapTileStore`
+`map.dat` next to nav_data.json: gzipped binary (magic, version 1, then per dimension the painted chunks with 256
+color bytes and 256 heights). Same atomic write + `.bak` as nav_data.json; the tiles are copied on the game thread
+and compressed/written on the `HomeBound-MapIO` thread. A broken file falls back to `.bak`, then to a blank map
+(only the map picture is lost; pins and the trail are in nav_data.json).

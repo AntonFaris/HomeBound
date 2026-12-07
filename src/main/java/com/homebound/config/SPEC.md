@@ -7,7 +7,6 @@ File: `config/homebound-client.toml` (client only).
 | `breadcrumbs` | `spacing` | 10 | 1–256 | `BreadcrumbTracker` | Horizontal blocks between breadcrumb checkpoints (FR-01) |
 | `breadcrumbs` | `maxPerDimension` | 2000 | 50–100000 | `BreadcrumbTracker` | Checkpoints kept per dimension; oldest dropped first |
 | `map` | `exploreRadius` | 4 | 1–16 | `ExplorationTracker` | Radius, in chunks, around the player that counts as explored (FR-06) |
-| `map` | `terrainColors` | true | | `ClientEvents` (sampling), `MapScreen` | Color explored chunks by their terrain |
 | `markers` | `enabled` | true | | `PinMarkerRenderer` | In-world beam + label over nearby pins |
 | `markers` | `range` | 128 | 16–512 | `PinMarkerRenderer` | Pins closer than this (horizontal) get a marker |
 | `guidance` | `enabled` | true | | `ClientEvents` → `GuidancePolicy` | FR-12: false turns routes, the HUD and the route line off everywhere. The map and pins still work |

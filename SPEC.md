@@ -1,6 +1,6 @@
 # HomeBound — Product Spec
 
-Source: System Requirements Specification V2 + Business Analyst review ("AI Prototyping Brief").
+Source: System Requirements Specification V2 (Group 12).
 This file records the requirements, the decisions made where the SRS was unclear, and what is built.
 
 ## Purpose
@@ -19,7 +19,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) **and** 4 blocks up/down of the pin; route ends with a toast. The "Off route" toast shows at most every 5 s (rerouting itself is never delayed). Within 16 blocks of a pin more than 4 blocks above/below, the HUD says "Pin is N blocks below/above you" |
 | Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
 | Host toggle FR-12 (Phase 4) | Client config file (`guidance.enabled` + `guidance.disabledWorlds`: world folder names / server addresses), no server mod. When off: Route greyed out with a note on the map card, no HUD, a toast after joining |
-| Map look | Grid of explored chunks on a dark background. Each explored chunk takes the average map color of its terrain (sampled while loaded), lightened so pins and the trail keep 4.5:1. Chunks without a color yet are plain tan. Can be turned off (`map.terrainColors`) |
+| Map look | Vanilla map style: explored ground is painted block by block with the map item's own colors and shading on map parchment; vanilla map markers for the player and pins (banner in the pin's dye color, red pointer for World Origin, house for Home). Pin list, dialog and route card use the grey vanilla panel and item icons; the HUD is a vanilla tooltip box; toasts look like advancement toasts |
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
 | Breadcrumb cap | 2000 per dimension (configurable). When full, the oldest half is simplified to its corners first (4-block tolerance); only if that isn't enough is the oldest dropped |
 | In-world pin markers | Beam in the pin's color + facing label "Name · N blocks" for pins within 128 blocks (configurable); both show through blocks. Hidden while directions are off |
@@ -35,17 +35,17 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 |---|---|---|---|
 | FR-01 | Must | Track position; breadcrumb every 10 blocks | Done (Phase 1) |
 | FR-02 | Must | Auto World Origin pin; Home / Respawn pin on bed/anchor | Done (Phase 1) |
-| FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 colors, select as destination | Done (Phase 2 + 3) |
+| FR-03 | Must | Custom pins: drop on explored ground or current position, name (default "Saved Pin N"), 8 dye colors (banners), select as destination | Done (Phase 2 + 3) |
 | FR-04 | Must | Walkable route with total distance; straight-line fallback | Done (Phase 3), along breadcrumbs; terrain-aware near the player and through used portals (later fixes) |
 | FR-05 | Must | Live HUD: arrow, distance, next turn, ground route line | Done (Phase 3) |
-| FR-06 | Must | Map overlay (M): explored chunks, dark unexplored, trail, player + heading, pins | Done (Phase 2) |
+| FR-06 | Must | Map overlay (M): explored terrain block by block, parchment where unexplored, trail, player + heading, pins | Done (Phase 2) |
 | FR-07 | Must | Same behavior in survival, hardcore, peaceful | Done (nothing depends on game mode) |
-| FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks | Done (Phase 4): rerouted on the same tick (≤ 50 ms) |
-| FR-09 | Should | Rename / recolor / delete custom pins; Origin and Home can't be deleted | Done (Phase 2) |
+| FR-08 | Should | Reroute when > 10 blocks off path (< 1 s, toast); arrival within 3 blocks ("Destination Reached") | Done (Phase 4): rerouted on the same tick (≤ 50 ms) |
+| FR-09 | Should | Rename / recolor / delete custom pins; Origin and Home can't be deleted (no Delete button) | Done (Phase 2) |
 | FR-10 | Must | Cancel route in one click, HUD clears within 1 s | Done (Phase 3): "Cancel Route" on the map card, clears on the next frame |
 | FR-11 | Must | Save every pin change immediately to nav_data.json; reload on join | Done (Phase 1) |
 | FR-12 | Could | Host config disables guidance, shows notice | Done (Phase 4), see Decisions |
-| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Route planning ~30 ms for 2000 breadcrumbs; HUD updates 20×/s. FPS impact must be checked in game (F3, route on vs off) |
+| NFR-01 | Must | Route/HUD updates < 1 s; ≤ 5 FPS impact | Route planning ~30 ms for 2000 breadcrumbs; HUD updates 20×/s. In game (software rendering, F3): 8.7 fps with no route, 8.0 with a route, under 1 fps apart |
 | NFR-02 | Must | Local data only; no game/server changes; no cheats | Done |
 | NFR-03 | Must | 100% of pins reload after restart or crash | Done (atomic writes + `.bak`) |
 | NFR-04 | Should | Map opens on demand 100% of the time | Done |
@@ -57,9 +57,13 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 ## Phases
 1. **Core, storage, tracking** — done.
 2. **Map overlay and pin management** — done.
-3. **Pathfinding and live HUD** — done (untested in game at time of writing): breadcrumb routes, route
+3. **Pathfinding and live HUD** — done: breadcrumb routes, route
    card with Route / Start / Cancel Route (WF-04), HUD (WF-05), in-world route line.
-4. **Rerouting, arrival, host config, contrast and scale checks** — done (untested in game at time of writing).
+4. **Rerouting, arrival, host config, contrast and scale checks** — done.
+5. **Vanilla look and in-game fixes** — done and tested in game (survival, peaceful, hardcore): map rebuilt on
+   vanilla map colors, parchment and markers; panels, toasts and HUD from vanilla textures; route line put on
+   the real ground (it used to float or sink); pins dropped on the map get the ground height instead of the
+   treetops; beacon beams over pins; locked pins show no Delete button.
 
 ## Data file: `nav_data.json` (schema version 1)
 Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
@@ -76,12 +80,14 @@ Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or
       "color": "#FF42D4F4", "createdAt": 1796175152692, "stale": false }
   ],
   "breadcrumbs": { "minecraft:overworld": [ [-58, 76, 71, 1], [-59, 68, 81, 0] ] },
-  "explored":    { "minecraft:overworld": [ [-4, 4, 8368696], [-3, 4] ] },
+  "explored":    { "minecraft:overworld": [ [-4, 4], [-3, 4] ] },
   "portals": [ { "from": "minecraft:overworld", "fx": 100, "fy": 64, "fz": -5,
                  "to": "minecraft:the_nether", "tx": 12, "ty": 70, "tz": -1 } ]
 }
 ```
-Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]` or `[chunkX, chunkZ, terrainRGB]`. A newer `version` is refused, not overwritten.
+Breadcrumb = `[x, y, z, segmentStart]`; explored = `[chunkX, chunkZ]` (older files may add a color, which is ignored). A newer `version` is refused, not overwritten.
+
+The map picture is in `map.dat` next to it (gzipped binary, see `core/storage/SPEC.md`).
 
 ## Out of scope
 Bedrock / console / mobile editions; teleporting; any change to game mechanics; anything server-side.

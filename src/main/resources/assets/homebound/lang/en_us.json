@@ -1,7 +1,6 @@
 {
   "key.categories.homebound": "HomeBound",
   "key.homebound.open_map": "Open Map",
-
   "screen.homebound.map": "HomeBound Map",
   "screen.homebound.search": "Search pins...",
   "screen.homebound.pins": "Pins (%s)",
@@ -13,12 +12,12 @@
   "screen.homebound.pin_here": "Pin Here",
   "screen.homebound.pin_here.tooltip": "Drop a pin where you are standing",
   "screen.homebound.edit_pin": "Edit Pin",
-  "screen.homebound.hint": "Drag to move · Scroll to zoom · Right-click explored ground to add a pin",
+  "screen.homebound.hint": "Drag to move, scroll to zoom. Right-click the map to drop a pin.",
   "screen.homebound.unexplored": "You can only drop pins on explored ground",
   "screen.homebound.distance": "%s blocks away",
   "screen.homebound.stale": "Bed / anchor missing",
   "screen.homebound.selected": "%s · %s blocks away",
-  "screen.homebound.route": "Route",
+  "screen.homebound.route": "Set Route",
   "screen.homebound.start": "Start",
   "screen.homebound.cancel_route": "Cancel Route",
   "screen.homebound.preview_trail": "%s · %s blocks · along your trail",
@@ -31,7 +30,6 @@
   "screen.homebound.routing_portal": "Routing to %s · %s blocks to the portal",
   "screen.homebound.no_portal": "No known portal to %s yet: go through one once and it will be remembered",
   "screen.homebound.guidance_off": "%s · %s blocks away · directions are off in this world",
-
   "hud.homebound.blocks": "%s blocks",
   "hud.homebound.straight": "Continue straight",
   "hud.homebound.turn_left": "Turn left in %s blocks",
@@ -43,33 +41,28 @@
   "hud.homebound.via_portal": "%s (via portal)",
   "hud.homebound.enter_portal": "Walk into the portal",
   "hud.homebound.above": "Pin is %s blocks above you",
-
   "toast.homebound.rerouted": "Off route: rerouting",
-  "toast.homebound.rerouted.detail": "New route from where you are",
-  "toast.homebound.arrived": "You have arrived",
+  "toast.homebound.rerouted.detail": "New route from here",
+  "toast.homebound.arrived": "Destination Reached",
   "toast.homebound.resumed": "Route resumed",
   "toast.homebound.next_leg": "Through the portal: on to",
   "toast.homebound.guidance_off": "Directions are off here",
-  "toast.homebound.guidance_off.detail": "Set in homebound-client.toml",
-
+  "toast.homebound.guidance_off.detail": "Turned off in settings",
   "marker.homebound.label": "%s · %s blocks",
-
   "screen.homebound.settings": "Settings",
   "settings.homebound.guidance": "Directions",
   "settings.homebound.guidance_here": "Directions in this world",
   "settings.homebound.markers": "Pin markers in the world",
   "settings.homebound.marker_range": "Marker range",
-  "settings.homebound.terrain": "Terrain colors on the map",
   "settings.homebound.explore_radius": "Explored area around you",
   "settings.homebound.spacing": "Breadcrumb spacing",
   "settings.homebound.blocks": "%s blocks",
   "settings.homebound.chunks": "%s chunks",
-
   "screen.homebound.new_pin": "New Pin",
   "screen.homebound.name": "Name",
   "screen.homebound.color": "Color",
   "screen.homebound.save": "Save",
   "screen.homebound.delete": "Delete",
   "screen.homebound.locked_name": "This pin's name can't be changed",
-  "screen.homebound.locked_delete": "World Origin and Home / Respawn can't be deleted"
+  "hud.homebound.to_portal": "Head for the portal"
 }

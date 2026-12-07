@@ -4,6 +4,7 @@ import com.homebound.core.NavSession;
 import com.homebound.core.model.Pin;
 import com.homebound.core.model.PinColors;
 import com.homebound.core.ui.Palette;
+import com.homebound.platform.map.PinLook;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -14,29 +15,27 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
- * The pin dialog (WF-03). Creates a custom pin (FR-03) or edits / deletes an existing one (FR-09).
- * World Origin and Home / Respawn can be recolored but not renamed or deleted.
+ * The pin dialog (WF-03) on a grey vanilla panel. Creates a custom pin (FR-03) or edits / deletes one (FR-09).
+ * Colors are picked from banner items in inventory slots. World Origin and Home / Respawn can be recolored
+ * but not renamed or deleted.
  */
 public final class PinEditScreen extends Screen {
-    private static final int BOX_W = 220;
-    private static final int BOX_H = 150;
-    private static final int SWATCH = 18;
-    private static final int SWATCH_GAP = 4;
+    private static final int BOX_W = 200;
+    private static final int BOX_H = 130;
+    private static final int SLOT = 18;
+    private static final int SLOT_GAP = 4;
 
     private final MapScreen parent;
     private final NavSession session;
-    /** Null when creating a new pin. */
-    private final Pin existing;
+    private final Pin existing; // null when creating
     private final String dimension;
     private final int x;
     private final int y;
     private final int z;
     private int color;
     private String nameText;
-    private EditBox name;
 
     private PinEditScreen(MapScreen parent, NavSession session, Pin existing,
                           String dimension, int x, int y, int z, int color, String nameText) {
@@ -64,29 +63,28 @@ public final class PinEditScreen extends Screen {
         return existing != null && existing.type().isLocked();
     }
 
-    private int boxLeft() {
+    private int left() {
         return (width - BOX_W) / 2;
     }
 
-    private int boxTop() {
+    private int top() {
         return (height - BOX_H) / 2;
     }
 
-    private int swatchLeft() {
-        int total = PinColors.SWATCHES.size() * (SWATCH + SWATCH_GAP) - SWATCH_GAP;
-        return (width - total) / 2;
+    private int slotsLeft() {
+        return (width - (PinColors.SWATCHES.size() * (SLOT + SLOT_GAP) - SLOT_GAP)) / 2;
     }
 
-    private int swatchTop() {
-        return boxTop() + 80;
+    private int slotsTop() {
+        return top() + 74;
     }
 
     @Override
     protected void init() {
-        int left = boxLeft();
-        int top = boxTop();
+        int left = left();
+        int top = top();
 
-        name = new EditBox(font, left + 10, top + 34, BOX_W - 20, 20, Component.translatable("screen.homebound.name"));
+        EditBox name = new EditBox(font, left + 10, top + 36, BOX_W - 20, 16, Component.translatable("screen.homebound.name"));
         name.setMaxLength(32);
         name.setValue(nameText);
         name.setResponder(text -> nameText = text);
@@ -95,32 +93,37 @@ public final class PinEditScreen extends Screen {
         }
         if (locked()) {
             name.setEditable(false);
+            name.setTooltip(Tooltip.create(Component.translatable("screen.homebound.locked_name")));
         }
         addRenderableWidget(name);
         if (!locked()) {
             setInitialFocus(name);
         }
 
-        int buttonsY = top + BOX_H - 28;
-        int bw = 64;
+        int buttonsY = top + BOX_H - 27;
+        int bw = 56;
         if (existing == null) {
             addRenderableWidget(Button.builder(Component.translatable("screen.homebound.save"), b -> save())
-                    .bounds(left + BOX_W / 2 - bw - 3, buttonsY, bw, 20).build());
+                    .bounds(left + BOX_W / 2 - bw - 2, buttonsY, bw, 20).build());
             addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                    .bounds(left + BOX_W / 2 + 3, buttonsY, bw, 20).build());
-        } else {
-            addRenderableWidget(Button.builder(Component.translatable("screen.homebound.save"), b -> save())
-                    .bounds(left + 10, buttonsY, bw, 20).build());
-            addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                    .bounds(left + 10 + bw + 4, buttonsY, bw, 20).build());
-            Button delete = addRenderableWidget(Button.builder(
-                            Component.translatable("screen.homebound.delete").withStyle(ChatFormatting.RED), b -> delete())
-                    .bounds(left + BOX_W - 10 - bw, buttonsY, bw, 20).build());
-            if (locked()) {
-                delete.active = false;
-                delete.setTooltip(Tooltip.create(Component.translatable("screen.homebound.locked_delete")));
-            }
+                    .bounds(left + BOX_W / 2 + 2, buttonsY, bw, 20).build());
+            return;
         }
+        if (locked()) {
+            // World Origin and Home / Respawn can't be deleted, so there's no Delete button at all (FR-09)
+            addRenderableWidget(Button.builder(Component.translatable("screen.homebound.save"), b -> save())
+                    .bounds(left + BOX_W / 2 - bw - 2, buttonsY, bw, 20).build());
+            addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+                    .bounds(left + BOX_W / 2 + 2, buttonsY, bw, 20).build());
+            return;
+        }
+        addRenderableWidget(Button.builder(Component.translatable("screen.homebound.save"), b -> save())
+                .bounds(left + 10, buttonsY, bw, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+                .bounds(left + 10 + bw + 4, buttonsY, bw, 20).build());
+        addRenderableWidget(Button.builder(
+                        Component.translatable("screen.homebound.delete").withStyle(ChatFormatting.RED), b -> delete())
+                .bounds(left + BOX_W - 10 - bw, buttonsY, bw, 20).build());
     }
 
     @Override
@@ -130,45 +133,42 @@ public final class PinEditScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        parent.render(g, -1, -1, partialTick); // the map stays visible behind the dialog
-        g.fill(0, 0, width, height, Palette.BACKDROP);
+        parent.render(g, -1, -1, partialTick);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400); // above the map's items
+        renderBackground(g);
+        int left = left();
+        int top = top();
+        Vanilla.panel(g, left, top, BOX_W, BOX_H);
 
-        int left = boxLeft();
-        int top = boxTop();
-        g.fill(left - 1, top - 1, left + BOX_W + 1, top + BOX_H + 1, Palette.BORDER);
-        g.fill(left, top, left + BOX_W, top + BOX_H, Palette.DIALOG_BG);
+        g.renderItem(locked() ? PinLook.item(existing) : PinLook.banner(color), left + 8, top + 6);
+        g.drawString(font, title, left + 28, top + 10, Palette.PANEL_TEXT, false);
+        String where = dimensionName(dimension);
+        g.drawString(font, where, left + BOX_W - 10 - font.width(where), top + 10, Palette.PANEL_TEXT_DIM, false);
 
-        g.drawCenteredString(font, title, width / 2, top + 8, Palette.TEXT);
-        g.drawString(font, Component.translatable("screen.homebound.name"), left + 10, top + 23, Palette.TEXT_DIM, false);
-        if (locked()) {
-            g.drawString(font, Component.translatable("screen.homebound.locked_name"), left + 10, top + 57, Palette.TEXT_DIM, false);
-        }
-
-        g.drawString(font, Component.translatable("screen.homebound.color"), left + 10, swatchTop() - 11, Palette.TEXT_DIM, false);
+        g.drawString(font, Component.translatable("screen.homebound.name"), left + 10, top + 26, Palette.PANEL_TEXT, false);
+        g.drawString(font, Component.translatable("screen.homebound.color"), left + 10, slotsTop() - 10, Palette.PANEL_TEXT, false);
         List<Integer> swatches = PinColors.SWATCHES;
         for (int i = 0; i < swatches.size(); i++) {
-            int sx = swatchLeft() + i * (SWATCH + SWATCH_GAP);
-            int sy = swatchTop();
+            int sx = slotsLeft() + i * (SLOT + SLOT_GAP);
+            int sy = slotsTop();
+            Vanilla.slot(g, sx, sy);
             if (swatches.get(i) == color) {
-                g.fill(sx - 2, sy - 2, sx + SWATCH + 2, sy + SWATCH + 2, Palette.TEXT);
+                g.renderOutline(sx - 2, sy - 2, SLOT + 4, SLOT + 4, Palette.SLOT_PICKED);
             }
-            g.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, Palette.OUTLINE);
-            g.fill(sx, sy, sx + SWATCH, sy + SWATCH, swatches.get(i));
+            g.renderItem(PinLook.banner(swatches.get(i)), sx + 1, sy + 1);
         }
-
-        String where = String.format(Locale.ROOT, "%d, %d, %d  ·  %s", x, y, z, dimensionName(dimension));
-        g.drawCenteredString(font, where, width / 2, swatchTop() + SWATCH + 6, Palette.TEXT_DIM);
-
         super.render(g, mouseX, mouseY, partialTick);
+        g.pose().popPose();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         List<Integer> swatches = PinColors.SWATCHES;
         for (int i = 0; i < swatches.size(); i++) {
-            int sx = swatchLeft() + i * (SWATCH + SWATCH_GAP);
-            int sy = swatchTop();
-            if (mouseX >= sx && mouseX < sx + SWATCH && mouseY >= sy && mouseY < sy + SWATCH) {
+            int sx = slotsLeft() + i * (SLOT + SLOT_GAP);
+            int sy = slotsTop();
+            if (mouseX >= sx && mouseX < sx + SLOT && mouseY >= sy && mouseY < sy + SLOT) {
                 color = swatches.get(i);
                 return true;
             }

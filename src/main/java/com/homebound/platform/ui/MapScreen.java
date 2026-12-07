@@ -1,8 +1,7 @@
 package com.homebound.platform.ui;
 
-import com.homebound.config.HomeBoundConfig;
 import com.homebound.core.NavSession;
-import com.homebound.core.map.MapShading;
+import com.homebound.core.map.MapTiles;
 import com.homebound.core.map.MapViewport;
 import com.homebound.core.model.Breadcrumb;
 import com.homebound.core.model.ChunkKey;
@@ -12,7 +11,10 @@ import com.homebound.core.route.Point;
 import com.homebound.core.route.Route;
 import com.homebound.core.route.RouteFollower;
 import com.homebound.core.ui.Palette;
+import com.homebound.platform.Ground;
 import com.homebound.platform.KeyBindings;
+import com.homebound.platform.map.MapTextures;
+import com.homebound.platform.map.PinLook;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,53 +24,46 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * The full-screen map (FR-06, WF-02). A simple grid: explored chunks are light, unexplored stay dark.
- * Shows the breadcrumb trail, the player's position and heading, and the pins in the current dimension.
- * A side panel lists the pins with a search box.
+ * The map (FR-06, WF-02): a sheet of vanilla map parchment showing every explored block the way a map item
+ * would, with vanilla map markers for the player and the pins. The pin list sits on the grey inventory panel.
  */
 public final class MapScreen extends Screen {
+    private static final int PAD = 6;
     private static final int PANEL_W = 150;
+    private static final int TOP_BAR = PAD + 24;
     private static final int LIST_TOP = 44;
-    private static final int ROW_H = 12;
-
-    // Colors live in Palette so the NFR-07 contrast test checks the real values.
-    private static final int UNEXPLORED = Palette.UNEXPLORED;
-    private static final int EXPLORED = Palette.EXPLORED;
-    private static final int TRAIL = Palette.TRAIL;
-    private static final int TEXT = Palette.TEXT;
-    private static final int TEXT_DIM = Palette.TEXT_DIM;
-    private static final int OUTLINE = Palette.OUTLINE;
-    private static final int ROUTE = Palette.ROUTE;
-    private static final int CARD_H = 26;
-    private static final int CARD_BUTTON_W = 70;
-
+    private static final int ROW_H = 20;
+    private static final int HINT_H = 34;
+    private static final int CARD_H = 28;
+    private static final int CARD_BUTTON_W = 76;
+    private static final int FRAME_INSET = 9;
     private static final double ZOOM_STEP = 1.25;
-    private static final double PIN_HIT_RADIUS = 6;
-    private static final long STATUS_MS = 2500;
+    private static final double PIN_HIT = 8;
+    private static final long STATUS_MS = 3000;
 
     private final NavSession session;
+    private final MapTiles tiles;
+    private final MapTextures textures;
     private final MapViewport view = new MapViewport();
-    /** Sampled terrain color -> lightened map color (MapShading is too slow to run per chunk per frame). */
-    private final Map<Integer, Integer> shadeCache = new HashMap<>();
+    private static double lastZoom = MapViewport.DEFAULT_ZOOM;
     private boolean centered;
     private EditBox search;
     private String searchText = "";
-    private Button editButton;
     private Button routeButton;
     private Button startButton;
     private Button cancelRouteButton;
+    private Button editButton;
     private Button closePreviewButton;
-    /** A planned route shown on the map with a Start button (WF-04), not yet active. */
+    // a planned route shown on the map with a Start button (WF-04), not running yet
     private Route preview;
     private String selectedPinId;
     private List<Pin> listed = List.of();
@@ -77,22 +72,49 @@ public final class MapScreen extends Screen {
     private Component status;
     private long statusUntil;
 
-    public MapScreen(NavSession session) {
+    public MapScreen(NavSession session, MapTiles tiles, MapTextures textures) {
         super(Component.translatable("screen.homebound.map"));
         this.session = session;
+        this.tiles = tiles;
+        this.textures = textures;
     }
 
-    // ---- setup -------------------------------------------------------------------------------
+    // layout
+
+    private int frameLeft() {
+        return PAD + PANEL_W + PAD;
+    }
+
+    private int cardLeft() {
+        return view.left() + 4;
+    }
+
+    private int cardRight() {
+        return view.right() - 4;
+    }
+
+    private int cardTop() {
+        return view.bottom() - CARD_H - 4;
+    }
+
+    private int listBottom() {
+        return height - PAD - HINT_H;
+    }
+
+    private int visibleRows() {
+        return Math.max(1, (listBottom() - (PAD + LIST_TOP)) / ROW_H);
+    }
 
     @Override
     protected void init() {
-        view.setArea(PANEL_W, 0, width, height);
+        view.setArea(frameLeft() + FRAME_INSET, TOP_BAR + FRAME_INSET, width - PAD - FRAME_INSET, height - PAD - FRAME_INSET);
         if (!centered) {
+            view.zoomCentered(lastZoom / view.zoom());
             centerOnPlayer();
             centered = true;
         }
 
-        search = new EditBox(font, 6, 20, PANEL_W - 12, 16, Component.translatable("screen.homebound.search"));
+        search = new EditBox(font, PAD + 8, PAD + 20, PANEL_W - 16, 14, Component.translatable("screen.homebound.search"));
         search.setHint(Component.translatable("screen.homebound.search").withStyle(ChatFormatting.DARK_GRAY));
         search.setMaxLength(32);
         search.setValue(searchText);
@@ -102,9 +124,8 @@ public final class MapScreen extends Screen {
         });
         addRenderableWidget(search);
 
-        // Toolbar, right-aligned along the top of the map.
-        int y = 4;
-        int x = width - 4;
+        int x = width - PAD;
+        int y = PAD;
         x -= 20;
         addRenderableWidget(Button.builder(Component.literal("+"), b -> view.zoomCentered(ZOOM_STEP))
                 .bounds(x, y, 20, 20).tooltip(Tooltip.create(Component.translatable("screen.homebound.zoom_in"))).build());
@@ -118,17 +139,16 @@ public final class MapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.homebound.pin_here"), b -> pinHere())
                 .bounds(x, y, 64, 20)
                 .tooltip(Tooltip.create(Component.translatable("screen.homebound.pin_here.tooltip"))).build());
-        x -= 58;
+        x -= 66;
         addRenderableWidget(Button.builder(Component.translatable("screen.homebound.settings"), b -> {
             if (minecraft != null) {
                 minecraft.setScreen(new SettingsScreen(this));
             }
-        }).bounds(x, y, 56, 20).build());
+        }).bounds(x, y, 64, 20).build());
 
-        // Route card buttons (bottom of the map). Which ones show depends on the state; see updateCard.
-        int slotB = cardRight() - 4 - CARD_BUTTON_W;
-        int slotA = slotB - 4 - CARD_BUTTON_W;
-        int by = cardTop() + 3;
+        int slotB = cardRight() - 5 - CARD_BUTTON_W;
+        int slotA = slotB - 3 - CARD_BUTTON_W;
+        int by = cardTop() + 4;
         routeButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.route"), b -> routeSelected())
                 .bounds(slotA, by, CARD_BUTTON_W, 20).build());
         startButton = addRenderableWidget(Button.builder(Component.translatable("screen.homebound.start"), b -> startPreview())
@@ -146,39 +166,50 @@ public final class MapScreen extends Screen {
         return false;
     }
 
-    /** Called by {@link PinEditScreen} after saving a pin. */
+    @Override
+    public void removed() {
+        lastZoom = view.zoom(); // the next map opens at the same zoom
+    }
+
     void select(String pinId) {
         selectedPinId = pinId;
     }
 
-    // ---- drawing -----------------------------------------------------------------------------
+    // drawing
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         String dim = currentDimension();
         listed = new ArrayList<>(session.searchPins(dim, searchText));
-        listed.addAll(session.searchPinsElsewhere(dim, searchText)); // fix #11: other dimensions, below
+        listed.addAll(session.searchPinsElsewhere(dim, searchText));
         Pin selected = selectedPin();
         if (preview != null && (selected == null || !preview.pinId().equals(selected.id()))) {
-            preview = null; // a different pin was selected
+            preview = null;
         }
         Component cardText = updateCard(dim, selected);
 
-        g.fill(0, 0, width, height, UNEXPLORED);
+        renderBackground(g);
+        Vanilla.parchment(g, frameLeft(), TOP_BAR, width - PAD - frameLeft(), height - PAD - TOP_BAR);
+        g.drawString(font, PinEditScreen.dimensionName(dim), frameLeft() + 2, PAD + 6, Palette.TEXT, true);
+
         g.enableScissor(view.left(), view.top(), view.right(), view.bottom());
-        drawExplored(g, dim);
+        drawTerrain(g, dim);
         drawTrail(g, dim);
         drawRoute(g, dim);
         drawPortals(g, dim);
-        Pin hovered = view.contains(mouseX, mouseY) ? pinAt(dim, mouseX, mouseY) : null;
+        Pin hovered = view.contains(mouseX, mouseY) && !inCard(mouseX, mouseY) ? pinAt(dim, mouseX, mouseY) : null;
         drawPins(g, dim, selected, hovered);
-        drawPlayer(g);
+        drawPlayer(g, partialTick);
+        if (view.contains(mouseX, mouseY) && hovered == null && !inCard(mouseX, mouseY)) {
+            String coords = String.format(Locale.ROOT, "%d, %d",
+                    (int) Math.floor(view.toWorldX(mouseX)), (int) Math.floor(view.toWorldZ(mouseY)));
+            label(g, coords, view.left() + 4 + font.width(coords) / 2, view.top() + 4);
+        }
         g.disableScissor();
 
         drawPanel(g, mouseX, mouseY, selected);
-        drawFooter(g, mouseX, mouseY);
         if (cardText != null) {
-            drawCard(g, cardText);
+            drawCard(g, cardText, selected);
         }
         super.render(g, mouseX, mouseY, partialTick);
 
@@ -187,65 +218,65 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /**
-     * NFR-08: big maps. When fewer chunks fit on screen than are explored, walk the visible grid and draw
-     * each row's explored run as one rectangle; otherwise walk the explored set and skip what's off screen.
-     */
-    private void drawExplored(GuiGraphics g, String dim) {
+    /** The painted map, one texture per 8 x 8 chunk region, plus explored chunks that haven't been painted yet. */
+    private void drawTerrain(GuiGraphics g, String dim) {
+        int size = MapTiles.REGION_PIXELS;
+        int rx0 = Math.floorDiv((int) Math.floor(view.toWorldX(view.left())), size);
+        int rx1 = Math.floorDiv((int) Math.floor(view.toWorldX(view.right())), size);
+        int rz0 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.top())), size);
+        int rz1 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.bottom())), size);
+        float zoom = (float) view.zoom();
+        for (int rz = rz0; rz <= rz1; rz++) {
+            for (int rx = rx0; rx <= rx1; rx++) {
+                long region = ChunkKey.pack(rx, rz);
+                if (tiles.stamp(dim, region) == 0) {
+                    continue;
+                }
+                ResourceLocation id = textures.get(tiles, dim, region);
+                g.pose().pushPose();
+                g.pose().translate(view.toScreenX(rx * size), view.toScreenY(rz * size), 0);
+                g.pose().scale(zoom, zoom, 1);
+                g.blit(id, 0, 0, 0, 0f, 0f, size, size, size, size);
+                g.pose().popPose();
+            }
+        }
+
         Set<Long> explored = session.data().exploredOrEmpty(dim);
-        Map<Long, Integer> colors = HomeBoundConfig.TERRAIN_COLORS.get() ? session.data().chunkColorsOrEmpty(dim) : Map.of();
-        int cx0 = Math.floorDiv((int) Math.floor(view.toWorldX(view.left())), 16);
-        int cx1 = Math.floorDiv((int) Math.floor(view.toWorldX(view.right())), 16);
-        int cz0 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.top())), 16);
-        int cz1 = Math.floorDiv((int) Math.floor(view.toWorldZ(view.bottom())), 16);
+        int cx0 = rx0 * MapTiles.REGION_CHUNKS;
+        int cz0 = rz0 * MapTiles.REGION_CHUNKS;
+        int cx1 = rx1 * MapTiles.REGION_CHUNKS + MapTiles.REGION_CHUNKS - 1;
+        int cz1 = rz1 * MapTiles.REGION_CHUNKS + MapTiles.REGION_CHUNKS - 1;
         long visible = (long) (cx1 - cx0 + 1) * (cz1 - cz0 + 1);
-        if (visible <= explored.size()) {
+        if (visible > explored.size()) {
+            for (long key : explored) {
+                unpainted(g, dim, key);
+            }
+        } else {
             for (int cz = cz0; cz <= cz1; cz++) {
-                int runStart = Integer.MIN_VALUE;
-                int runColor = 0;
-                for (int cx = cx0; cx <= cx1 + 1; cx++) {
+                for (int cx = cx0; cx <= cx1; cx++) {
                     long key = ChunkKey.pack(cx, cz);
-                    boolean on = cx <= cx1 && explored.contains(key);
-                    int color = on ? chunkColor(colors, key) : 0;
-                    if (runStart != Integer.MIN_VALUE && (!on || color != runColor)) {
-                        fillChunks(g, runStart, cx, cz, runColor);
-                        runStart = Integer.MIN_VALUE;
-                    }
-                    if (on && runStart == Integer.MIN_VALUE) {
-                        runStart = cx;
-                        runColor = color;
+                    if (explored.contains(key)) {
+                        unpainted(g, dim, key);
                     }
                 }
             }
+        }
+    }
+
+    // explored before the map was painted (older saves): a faint wash so the area still shows as visited
+    private void unpainted(GuiGraphics g, String dim, long key) {
+        if (tiles.get(dim, key) != null) {
             return;
         }
-        for (long key : explored) {
-            int bx = ChunkKey.x(key) * 16;
-            int bz = ChunkKey.z(key) * 16;
-            int x0 = (int) Math.floor(view.toScreenX(bx));
-            int x1 = (int) Math.floor(view.toScreenX(bx + 16));
-            if (x1 < view.left() || x0 > view.right()) {
-                continue;
-            }
-            int y0 = (int) Math.floor(view.toScreenY(bz));
-            int y1 = (int) Math.floor(view.toScreenY(bz + 16));
-            if (y1 < view.top() || y0 > view.bottom()) {
-                continue;
-            }
-            g.fill(x0, y0, x1, y1, chunkColor(colors, key));
+        int bx = ChunkKey.x(key) * 16;
+        int bz = ChunkKey.z(key) * 16;
+        int x0 = (int) Math.floor(view.toScreenX(bx));
+        int x1 = (int) Math.floor(view.toScreenX(bx + 16));
+        int y0 = (int) Math.floor(view.toScreenY(bz));
+        int y1 = (int) Math.floor(view.toScreenY(bz + 16));
+        if (x1 >= view.left() && x0 <= view.right() && y1 >= view.top() && y0 <= view.bottom()) {
+            g.fill(x0, y0, x1, y1, Palette.UNPAINTED);
         }
-    }
-
-    /** The map color of an explored chunk: its lightened terrain color, or plain tan if it has none. */
-    private int chunkColor(Map<Long, Integer> colors, long key) {
-        Integer rgb = colors.get(key);
-        return rgb == null ? EXPLORED : shadeCache.computeIfAbsent(rgb, MapShading::forMap);
-    }
-
-    /** Fills chunks [fromCx, toCx) in row cz. */
-    private void fillChunks(GuiGraphics g, int fromCx, int toCx, int cz, int color) {
-        g.fill((int) Math.floor(view.toScreenX(fromCx * 16)), (int) Math.floor(view.toScreenY(cz * 16)),
-                (int) Math.floor(view.toScreenX(toCx * 16)), (int) Math.floor(view.toScreenY(cz * 16 + 16)), color);
     }
 
     private void drawTrail(GuiGraphics g, String dim) {
@@ -253,66 +284,36 @@ public final class MapScreen extends Screen {
             int sx = (int) Math.floor(view.toScreenX(b.x() + 0.5));
             int sy = (int) Math.floor(view.toScreenY(b.z() + 0.5));
             if (view.contains(sx, sy)) {
-                g.fill(sx - 1, sy - 1, sx + 1, sy + 1, TRAIL);
+                g.fill(sx - 2, sy - 2, sx + 2, sy + 2, Palette.OUTLINE);
+                g.fill(sx - 1, sy - 1, sx + 1, sy + 1, Palette.TRAIL);
             }
         }
     }
 
-    private void drawPins(GuiGraphics g, String dim, Pin selected, Pin hovered) {
-        for (Pin pin : session.pinsIn(dim)) {
-            int sx = (int) Math.floor(view.toScreenX(pin.x() + 0.5));
-            int sy = (int) Math.floor(view.toScreenY(pin.z() + 0.5));
-            int r = pin.type().isLocked() ? 4 : 3;
-            boolean highlight = pin == selected || pin == hovered;
-            if (highlight) {
-                g.fill(sx - r - 2, sy - r - 2, sx + r + 3, sy + r + 3, TEXT);
-            }
-            g.fill(sx - r - 1, sy - r - 1, sx + r + 2, sy + r + 2, OUTLINE);
-            int color = pin.stale() ? (pin.color() & 0x00FFFFFF) | 0x60000000 : pin.color();
-            g.fill(sx - r, sy - r, sx + r + 1, sy + r + 1, color);
-            if (pin == selected) {
-                int lx = sx + r + 5;
-                g.fill(lx - 2, sy - 6, lx + font.width(pin.name()) + 2, sy + 5, Palette.LABEL_BG);
-                g.drawString(font, pin.name(), lx, sy - 4, TEXT, false);
-            }
-        }
-    }
-
-    /** Fix #11: portals the player has used, as small purple squares. */
-    private void drawPortals(GuiGraphics g, String dim) {
-        for (Point p : session.portalsIn(dim)) {
-            int sx = (int) Math.floor(view.toScreenX(p.x()));
-            int sy = (int) Math.floor(view.toScreenY(p.z()));
-            if (view.contains(sx, sy)) {
-                g.fill(sx - 3, sy - 3, sx + 4, sy + 4, OUTLINE);
-                g.fill(sx - 2, sy - 2, sx + 3, sy + 3, Palette.PORTAL);
-            }
-        }
-    }
-
-    /** The previewed route, or else the active route if it's in this dimension. */
     private void drawRoute(GuiGraphics g, String dim) {
         Route route = preview;
         RouteFollower active = session.activeRoute();
         if (route == null && active != null && active.route().dimension().equals(dim)) {
             route = active.route();
         }
-        if (route == null) {
+        if (route == null || !route.dimension().equals(dim)) {
             return;
         }
-        // Black edge first (stands out on light ground), then the pink line (stands out on dark ground).
         List<Point> pts = route.points();
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < pts.size() - 1; i++) {
-                drawLine(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
+                line(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
                         view.toScreenX(pts.get(i + 1).x()), view.toScreenY(pts.get(i + 1).z()),
-                        pass == 0 ? 2 : 1, pass == 0 ? OUTLINE : ROUTE);
+                        pass == 0 ? 3 : 1, pass == 0 ? Palette.OUTLINE : Palette.ROUTE);
             }
+        }
+        if (route.viaPortal()) {
+            Point end = route.end();
+            Vanilla.icon(g, Vanilla.ICON_RED_X, (int) view.toScreenX(end.x()), (int) view.toScreenY(end.z()), 12);
         }
     }
 
-    /** A line {@code 2 * halfWidth} px thick, drawn as a rotated rectangle. */
-    private static void drawLine(GuiGraphics g, double x1, double y1, double x2, double y2, int halfWidth, int color) {
+    private static void line(GuiGraphics g, double x1, double y1, double x2, double y2, int halfWidth, int color) {
         double dx = x2 - x1;
         double dy = y2 - y1;
         double len = Math.sqrt(dx * dx + dy * dy);
@@ -322,15 +323,103 @@ public final class MapScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(x1, y1, 0);
         g.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
-        g.fill(-halfWidth + 1, -halfWidth, (int) Math.ceil(len) + halfWidth - 1, halfWidth, color);
+        g.fill(-halfWidth, -halfWidth, (int) Math.ceil(len) + halfWidth, halfWidth + 1, color);
         g.pose().popPose();
     }
 
-    /**
-     * Shows or hides the card buttons for the current state and returns the card text, or null to hide
-     * the card: a route preview (Start / Cancel), a selected pin (Route or Cancel Route, plus Edit Pin),
-     * or just the active route (Cancel Route: FR-10, one click after opening the map).
-     */
+    private void drawPortals(GuiGraphics g, String dim) {
+        for (Point p : session.portalsIn(dim)) {
+            int sx = (int) Math.floor(view.toScreenX(p.x()));
+            int sy = (int) Math.floor(view.toScreenY(p.z()));
+            if (view.contains(sx, sy)) {
+                g.fill(sx - 3, sy - 4, sx + 3, sy + 4, Palette.OUTLINE);
+                g.fill(sx - 2, sy - 3, sx + 2, sy + 3, Palette.PORTAL);
+            }
+        }
+    }
+
+    private void drawPins(GuiGraphics g, String dim, Pin selected, Pin hovered) {
+        List<Pin> pins = session.pinsIn(dim);
+        List<Pin> order = new ArrayList<>();
+        for (Pin pin : pins) {
+            if (pin != selected && pin != hovered) {
+                order.add(pin);
+            }
+        }
+        if (hovered != null && hovered != selected) {
+            order.add(hovered);
+        }
+        if (selected != null && selected.dimension().equals(dim)) {
+            order.add(selected);
+        }
+        // names: the selected / hovered pin always, the rest only where they don't land on another name
+        boolean names = view.zoom() >= 2 || pins.size() <= 12;
+        List<int[]> taken = new ArrayList<>();
+        for (int i = order.size() - 1; i >= 0; i--) {
+            Pin pin = order.get(i);
+            boolean always = pin == selected || pin == hovered;
+            if (!always && !names) {
+                continue;
+            }
+            int w = font.width(pin.name()) + 4;
+            int top = screenY(pin) + (always ? 10 : 8);
+            int[] box = {screenX(pin) - w / 2, top, screenX(pin) + w / 2, top + 10};
+            if (!always && taken.stream().anyMatch(t -> box[0] < t[2] && t[0] < box[2] && box[1] < t[3] && t[1] < box[3])) {
+                continue;
+            }
+            taken.add(box);
+            label(g, pin.name(), screenX(pin), top);
+        }
+
+        // markers go on top of the names so a name never hides a pin
+        for (Pin pin : order) {
+            boolean big = pin == selected || pin == hovered;
+            if (pin.stale()) {
+                g.setColor(1f, 1f, 1f, 0.45f);
+            }
+            Vanilla.icon(g, PinLook.mapIcon(pin), screenX(pin), screenY(pin), big ? 16 : 12);
+            g.setColor(1f, 1f, 1f, 1f);
+        }
+    }
+
+    private int screenX(Pin pin) {
+        return (int) Math.floor(view.toScreenX(pin.x() + 0.5));
+    }
+
+    private int screenY(Pin pin) {
+        return (int) Math.floor(view.toScreenY(pin.z() + 0.5));
+    }
+
+    /** White text on a dark strip, like the names under banners on a vanilla map. */
+    private void label(GuiGraphics g, String text, int cx, int top) {
+        int w = font.width(text);
+        g.fill(cx - w / 2 - 2, top, cx + w - w / 2 + 1, top + 10, Palette.LABEL_BG);
+        g.drawString(font, text, cx - w / 2, top + 1, Palette.TEXT, false);
+    }
+
+    private void drawPlayer(GuiGraphics g, float partialTick) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (player == null) {
+            return;
+        }
+        double sx = view.toScreenX(player.getX());
+        double sy = view.toScreenY(player.getZ());
+        if (!view.contains(sx, sy)) {
+            int cx = (int) Math.max(view.left() + 5, Math.min(view.right() - 5, sx));
+            int cy = (int) Math.max(view.top() + 5, Math.min(view.bottom() - 5, sy));
+            Vanilla.icon(g, Vanilla.ICON_PLAYER_OFF_MAP, cx, cy, 12);
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(sx, sy, 0);
+        // yaw 0 faces south (down the map); the marker points up, so turn it half way round
+        g.pose().mulPose(Axis.ZP.rotationDegrees(player.getViewYRot(partialTick) + 180f));
+        Vanilla.iconAtOrigin(g, Vanilla.ICON_PLAYER, 16);
+        g.pose().popPose();
+    }
+
+    // the route card along the bottom of the map
+
     private Component updateCard(String dim, Pin selected) {
         RouteFollower active = session.activeRoute();
         Pin destination = active == null ? null : session.findById(active.route().pinId()).orElse(null);
@@ -355,8 +444,8 @@ public final class MapScreen extends Screen {
             if (!active.route().dimension().equals(dim)) {
                 return Component.translatable("screen.homebound.routing_elsewhere", destination.name());
             }
-            Guidance g = active.latest();
-            long left = Math.round(g != null ? g.remaining() : active.route().length());
+            Guidance guidance = active.latest();
+            long left = Math.round(guidance != null ? guidance.remaining() : active.route().length());
             String key = active.route().viaPortal() ? "screen.homebound.routing_portal" : "screen.homebound.routing";
             return Component.translatable(key, destination.name(), left);
         }
@@ -373,25 +462,29 @@ public final class MapScreen extends Screen {
         return null;
     }
 
-    private void drawCard(GuiGraphics g, Component text) {
+    private void drawCard(GuiGraphics g, Component text, Pin selected) {
+        int left = cardLeft();
         int top = cardTop();
-        g.fill(cardLeft(), top, cardRight(), top + CARD_H, Palette.CARD_BG);
-        g.renderOutline(cardLeft(), top, cardRight() - cardLeft(), CARD_H, Palette.BORDER);
-        int textWidth = cardRight() - 2 * (CARD_BUTTON_W + 4) - (cardLeft() + 8) - 8;
-        String line = font.plainSubstrByWidth(text.getString(), Math.max(20, textWidth));
-        g.drawString(font, line, cardLeft() + 8, top + 9, TEXT, false);
-    }
-
-    private int cardLeft() {
-        return view.left() + 8;
-    }
-
-    private int cardRight() {
-        return view.right() - 8;
-    }
-
-    private int cardTop() {
-        return height - 16 - CARD_H - 4;
+        Vanilla.panel(g, left, top, cardRight() - left, CARD_H);
+        Pin shown = selected;
+        if (shown == null && session.activeRoute() != null) {
+            shown = session.findById(session.activeRoute().route().pinId()).orElse(null);
+        }
+        int textX = left + 8;
+        if (shown != null) {
+            g.renderItem(PinLook.item(shown), left + 6, top + 6);
+            textX = left + 26;
+        }
+        int buttons = (routeButton.visible || startButton.visible || cancelRouteButton.visible ? CARD_BUTTON_W + 3 : 0)
+                + (editButton.visible || closePreviewButton.visible ? CARD_BUTTON_W + 5 : 0);
+        int room = Math.max(20, cardRight() - buttons - textX - 6);
+        List<FormattedCharSequence> lines = font.split(text, room);
+        if (lines.size() == 1) {
+            g.drawString(font, lines.get(0), textX, top + 10, Palette.PANEL_TEXT, false);
+        } else {
+            g.drawString(font, lines.get(0), textX, top + 5, Palette.PANEL_TEXT, false);
+            g.drawString(font, lines.get(1), textX, top + 15, Palette.PANEL_TEXT, false);
+        }
     }
 
     private boolean inCard(double mouseX, double mouseY) {
@@ -399,109 +492,74 @@ public final class MapScreen extends Screen {
                 && mouseX >= cardLeft() && mouseX < cardRight() && mouseY >= cardTop() && mouseY < cardTop() + CARD_H;
     }
 
-    /** A small arrow at the player's position pointing the way they face. */
-    private void drawPlayer(GuiGraphics g) {
-        LocalPlayer player = minecraft == null ? null : minecraft.player;
-        if (player == null) {
-            return;
-        }
-        g.pose().pushPose();
-        g.pose().translate(view.toScreenX(player.getX()), view.toScreenY(player.getZ()), 0);
-        // Yaw 0 faces south (+Z, screen down); the arrow is drawn pointing up, so turn it by yaw + 180.
-        g.pose().mulPose(Axis.ZP.rotationDegrees(player.getYRot() + 180f));
-        drawArrow(g, OUTLINE, 1);
-        drawArrow(g, TEXT, 0);
-        g.pose().popPose();
-    }
-
-    private static void drawArrow(GuiGraphics g, int color, int grow) {
-        for (int i = 0; i < 7; i++) {
-            int halfWidth = i / 2 + grow;
-            int top = -4 + i - (i == 0 ? grow : 0);
-            int bottom = -3 + i + (i == 6 ? grow : 0);
-            g.fill(-halfWidth, top, halfWidth + 1, bottom, color);
-        }
-    }
+    // the pin list on the left
 
     private void drawPanel(GuiGraphics g, int mouseX, int mouseY, Pin selected) {
-        g.fill(0, 0, PANEL_W, height, Palette.PANEL_BG);
-        g.drawString(font, Component.translatable("screen.homebound.pins", listed.size()), 6, 6, TEXT, false);
+        int left = PAD;
+        int top = PAD;
+        Vanilla.panel(g, left, top, PANEL_W, height - 2 * PAD);
+        g.drawString(font, Component.translatable("screen.homebound.pins", listed.size()), left + 8, top + 8, Palette.PANEL_TEXT, false);
 
         int rows = visibleRows();
         listScroll = Math.max(0, Math.min(listScroll, listed.size() - rows));
+        int listTop = top + LIST_TOP;
         if (listed.isEmpty()) {
             String key = searchText.isBlank() ? "screen.homebound.no_pins" : "screen.homebound.no_matches";
-            g.drawString(font, Component.translatable(key), 6, LIST_TOP, TEXT_DIM, false);
+            g.drawString(font, Component.translatable(key), left + 8, listTop + 6, Palette.PANEL_TEXT_DIM, false);
         }
+        String dim = currentDimension();
         for (int i = 0; i < rows && listScroll + i < listed.size(); i++) {
             Pin pin = listed.get(listScroll + i);
-            int y = LIST_TOP + i * ROW_H;
-            boolean hover = mouseX >= 0 && mouseX < PANEL_W && mouseY >= y - 1 && mouseY < y + ROW_H - 1;
+            int y = listTop + i * ROW_H;
+            boolean hover = mouseX >= left + 4 && mouseX < left + PANEL_W - 4 && mouseY >= y && mouseY < y + ROW_H;
             if (pin == selected) {
-                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, Palette.ROW_SELECTED);
+                g.fill(left + 4, y, left + PANEL_W - 4, y + ROW_H, Palette.ROW_SELECTED);
             } else if (hover) {
-                g.fill(2, y - 1, PANEL_W - 2, y + ROW_H - 1, Palette.ROW_HOVER);
+                g.fill(left + 4, y, left + PANEL_W - 4, y + ROW_H, Palette.ROW_HOVER);
             }
-            g.fill(6, y + 1, 14, y + 9, OUTLINE);
-            g.fill(7, y + 2, 13, y + 8, pin.color());
-            boolean elsewhere = !pin.dimension().equals(currentDimension());
+            g.renderItem(PinLook.item(pin), left + 7, y + 2);
+            boolean elsewhere = !pin.dimension().equals(dim);
             String label = elsewhere ? pin.name() + " · " + PinEditScreen.dimensionName(pin.dimension()) : pin.name();
-            String name = font.plainSubstrByWidth(label, PANEL_W - 24);
-            g.drawString(font, name, 18, y + 1, pin.stale() || elsewhere ? TEXT_DIM : TEXT, false);
+            int color = pin.stale() || elsewhere ? Palette.PANEL_TEXT_DIM : Palette.PANEL_TEXT;
+            g.drawString(font, font.plainSubstrByWidth(label, PANEL_W - 38), left + 27, y + 6, color, false);
         }
         if (listed.size() > rows) {
             String more = (listScroll + 1) + "-" + Math.min(listed.size(), listScroll + rows) + " / " + listed.size();
-            g.drawString(font, more, 6, height - 12, TEXT_DIM, false);
+            g.drawString(font, more, left + PANEL_W - 8 - font.width(more), top + 8, Palette.PANEL_TEXT_DIM, false);
         }
-    }
 
-    private void drawFooter(GuiGraphics g, int mouseX, int mouseY) {
-        Component line;
-        int color = TEXT_DIM;
-        if (status != null && System.currentTimeMillis() < statusUntil) {
-            line = status;
-            color = Palette.STATUS;
-        } else {
-            line = Component.translatable("screen.homebound.hint");
-        }
-        int y = height - 12;
-        g.fill(view.left(), y - 3, view.right(), height, Palette.FOOTER_BG);
-        g.drawString(font, line, view.left() + 6, y, color, false);
-
-        if (view.contains(mouseX, mouseY) && mouseY < y - 3) {
-            String coords = String.format(Locale.ROOT, "%d, %d",
-                    (int) Math.floor(view.toWorldX(mouseX)), (int) Math.floor(view.toWorldZ(mouseY)));
-            g.drawString(font, coords, view.right() - 6 - font.width(coords), y, TEXT_DIM, false);
+        boolean showStatus = status != null && System.currentTimeMillis() < statusUntil;
+        Component hint = showStatus ? status : Component.translatable("screen.homebound.hint");
+        int y = listBottom() + 2;
+        for (FormattedCharSequence line : font.split(hint, PANEL_W - 16)) {
+            g.drawString(font, line, left + 8, y, showStatus ? Palette.STATUS : Palette.PANEL_TEXT_DIM, false);
+            y += 9;
         }
     }
 
     private List<Component> pinTooltip(Pin pin) {
         Component name = Component.literal(pin.name()).withStyle(ChatFormatting.WHITE);
-        LocalPlayer player = minecraft == null ? null : minecraft.player;
-        if (player == null) {
-            return List.of(name);
-        }
-        int distance = (int) Math.round(distanceTo(pin));
-        Component dist = Component.translatable("screen.homebound.distance", distance).withStyle(ChatFormatting.GRAY);
+        Component dist = Component.translatable("screen.homebound.distance", Math.round(distanceTo(pin))).withStyle(ChatFormatting.GRAY);
         if (pin.stale()) {
             return List.of(name, dist, Component.translatable("screen.homebound.stale").withStyle(ChatFormatting.RED));
         }
         return List.of(name, dist);
     }
 
-    // ---- input -------------------------------------------------------------------------------
+    // input
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        setFocused(null); // clicking anywhere else takes focus away from the search box
+        setFocused(null);
 
-        if (mouseX < PANEL_W) {
-            int row = (int) Math.floor((mouseY - LIST_TOP + 1) / ROW_H);
+        if (mouseX < PAD + PANEL_W) {
+            int listTop = PAD + LIST_TOP;
+            int row = (int) Math.floor((mouseY - listTop) / ROW_H);
             int index = listScroll + row;
-            if (mouseY >= LIST_TOP - 1 && row < visibleRows() && index < listed.size()) {
+            if (mouseY >= listTop && row < visibleRows() && index < listed.size()) {
                 Pin pin = listed.get(index);
                 selectedPinId = pin.id();
                 if (pin.dimension().equals(currentDimension())) {
@@ -510,13 +568,9 @@ public final class MapScreen extends Screen {
             }
             return true;
         }
-        if (!view.contains(mouseX, mouseY)) {
+        if (!view.contains(mouseX, mouseY) || inCard(mouseX, mouseY)) {
             return false;
         }
-        if (inCard(mouseX, mouseY)) {
-            return true; // clicks on the card background don't pan the map or select a pin
-        }
-
         String dim = currentDimension();
         if (button == 0) {
             Pin pin = pinAt(dim, mouseX, mouseY);
@@ -553,8 +607,8 @@ public final class MapScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (mouseX < PANEL_W) {
-            listScroll -= (int) Math.signum(delta) * 3;
+        if (mouseX < PAD + PANEL_W) {
+            listScroll -= (int) Math.signum(delta) * 2;
             return true;
         }
         if (view.contains(mouseX, mouseY)) {
@@ -566,7 +620,7 @@ public final class MapScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // Pressing the map key again closes the map, unless the player is typing in the search box.
+        // the map key closes the map again, unless the player is typing in the search box
         if (getFocused() != search && KeyBindings.OPEN_MAP.matches(keyCode, scanCode)) {
             onClose();
             return true;
@@ -574,7 +628,7 @@ public final class MapScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    // ---- actions -----------------------------------------------------------------------------
+    // actions
 
     private void centerOnPlayer() {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
@@ -603,11 +657,15 @@ public final class MapScreen extends Screen {
         if (minecraft == null || minecraft.level == null || minecraft.player == null) {
             return;
         }
-        // Use the ground height if that chunk is loaded, otherwise the player's height.
-        // MOTION_BLOCKING is one of the height maps the server actually sends to the client.
-        int y = minecraft.level.hasChunk(bx >> 4, bz >> 4)
-                ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz)
-                : minecraft.player.getBlockY();
+        LocalPlayer player = minecraft.player;
+        int y;
+        if (minecraft.level.hasChunk(bx >> 4, bz >> 4)) {
+            boolean underground = Ground.isUnderground(minecraft.level, player.getX(), player.getY(), player.getZ());
+            y = Ground.at(minecraft.level, bx, bz, player.getBlockY(), underground);
+        } else {
+            int known = tiles.height(dim, bx, bz);
+            y = known == MapTiles.NO_HEIGHT ? player.getBlockY() : known;
+        }
         minecraft.setScreen(PinEditScreen.create(this, session, dim, bx, y, bz));
     }
 
@@ -618,7 +676,7 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /** WF-04: plan a route to the selected pin and preview it with Start / Cancel. */
+    /** WF-04: plan a route to the selected pin and show it with Start / Cancel. */
     private void routeSelected() {
         Pin pin = selectedPin();
         LocalPlayer player = minecraft == null ? null : minecraft.player;
@@ -632,7 +690,6 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /** Starts the previewed route and closes the map so the HUD is visible. */
     private void startPreview() {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (preview == null || player == null) {
@@ -653,21 +710,15 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /** Horizontal distance from the player to a pin, in blocks. */
     private double distanceTo(Pin pin) {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
-        if (player == null) {
-            return 0;
-        }
-        return Point.distance(player.getX(), player.getZ(), pin.x() + 0.5, pin.z() + 0.5);
+        return player == null ? 0 : Point.distance(player.getX(), player.getZ(), pin.x() + 0.5, pin.z() + 0.5);
     }
 
     private void showStatus(Component message) {
         status = message;
         statusUntil = System.currentTimeMillis() + STATUS_MS;
     }
-
-    // ---- helpers -----------------------------------------------------------------------------
 
     private String currentDimension() {
         return minecraft == null || minecraft.level == null
@@ -682,15 +733,13 @@ public final class MapScreen extends Screen {
         Pin pin = session.findById(selectedPinId).orElse(null);
         if (pin == null) {
             selectedPinId = null;
-            return null;
         }
         return pin;
     }
 
-    /** The pin closest to the mouse within a few pixels, or null. */
     private Pin pinAt(String dim, double mouseX, double mouseY) {
         Pin best = null;
-        double bestDist = PIN_HIT_RADIUS * PIN_HIT_RADIUS;
+        double bestDist = PIN_HIT * PIN_HIT;
         for (Pin pin : session.pinsIn(dim)) {
             double dx = view.toScreenX(pin.x() + 0.5) - mouseX;
             double dy = view.toScreenY(pin.z() + 0.5) - mouseY;
@@ -701,9 +750,5 @@ public final class MapScreen extends Screen {
             }
         }
         return best;
-    }
-
-    private int visibleRows() {
-        return Math.max(1, (height - LIST_TOP - 16) / ROW_H);
     }
 }

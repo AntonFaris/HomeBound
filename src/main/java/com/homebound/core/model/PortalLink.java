@@ -1,7 +1,7 @@
 package com.homebound.core.model;
 
 /**
- * A portal trip the player made (fix #11): where they left one dimension and where they arrived in the
+ * A portal trip the player made: where they left one dimension and where they arrived in the
  * other. Portals work both ways, so a link is also used {@link #reversed()}.
  */
 public record PortalLink(String fromDimension, int fromX, int fromY, int fromZ,

@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * In-game settings (fix #9): the options of {@code homebound-client.toml} as buttons. Every change is written
+ * In-game settings: the options of {@code homebound-client.toml} as buttons. Every change is written
  * to the file straight away and takes effect live. Opened from the map's Settings button and from the
  * Config button in the Mods list.
  */
@@ -56,9 +56,6 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(number(HomeBoundConfig.MARKER_RANGE, "settings.homebound.blocks", 32, 64, 128, 256, 512)
                 .create(x, y, ROW_W, ROW_H, Component.translatable("settings.homebound.marker_range"),
                         (b, v) -> save(HomeBoundConfig.MARKER_RANGE, v)));
-        y += ROW_H + GAP;
-        addRenderableWidget(onOff(HomeBoundConfig.TERRAIN_COLORS).create(x, y, ROW_W, ROW_H,
-                Component.translatable("settings.homebound.terrain"), (b, v) -> save(HomeBoundConfig.TERRAIN_COLORS, v)));
         y += ROW_H + GAP;
         addRenderableWidget(number(HomeBoundConfig.EXPLORE_RADIUS, "settings.homebound.chunks", 2, 3, 4, 6, 8)
                 .create(x, y, ROW_W, ROW_H, Component.translatable("settings.homebound.explore_radius"),

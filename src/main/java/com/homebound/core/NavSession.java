@@ -43,8 +43,7 @@ public final class NavSession {
     /** FR-08: further than this from the route, a new route is planned from where the player is. */
     public static final double OFF_ROUTE_DISTANCE = 10.0;
 
-    /** What happened in one {@link #updateRoute} call. */
-    /** What happened in one {@link #updateRoute} call. NEXT_LEG = went through the portal, now routing to the pin. */
+    /** What one {@link #updateRoute} call did. NEXT_LEG = went through the portal, now routing to the pin. */
     public enum RouteUpdate { NONE, REROUTED, ARRIVED, NEXT_LEG }
 
     /** At most this many portal trips are remembered; the oldest is forgotten first. */
@@ -114,9 +113,9 @@ public final class NavSession {
         return data.pins().stream().filter(p -> p.id().equals(id)).findFirst();
     }
 
-    // ---- routes (FR-04, FR-05, FR-10). Not saved: a route ends when the player leaves the world. ----
+    // routes (FR-04, FR-05, FR-08, FR-10)
 
-    /** Fix #10: where routes get the ground around the player from (null = straight legs only). */
+    /** Where routes read the ground around the player (null = straight legs only). */
     public void setTerrainSource(TerrainSource source) {
         this.terrainSource = source;
     }
@@ -124,10 +123,10 @@ public final class NavSession {
     /**
      * Plans a route from {@code start} to a pin along the player's breadcrumbs, with straight-line legs
      * where the trail doesn't help (straight line only if there's no trail at all). The part near the player
-     * is fitted to the terrain when a {@link TerrainSource} is set (fix #10).
+     * is fitted to the terrain when a {@link TerrainSource} is set.
      * <p>
      * If the pin is in another dimension, the route goes to the best portal the player has used between the
-     * two dimensions ({@link Route#viaPortal()}, fix #11). Empty if the pin doesn't exist, no such portal is
+     * two dimensions ({@link Route#viaPortal()}). Empty if the pin doesn't exist, no such portal is
      * known, or guidance is off.
      */
     public Optional<Route> planRoute(String pinId, String dimension, Point start) {
@@ -177,7 +176,7 @@ public final class NavSession {
     }
 
     /**
-     * Fix #11: remembers a trip through a portal (saved immediately). The same pair of portals used again,
+     * remembers a trip through a portal (saved immediately). The same pair of portals used again,
      * in either direction, replaces the old entry. Returns false if nothing was recorded.
      */
     public boolean recordPortal(String fromDimension, int fx, int fy, int fz, String toDimension, int tx, int ty, int tz) {
@@ -274,7 +273,7 @@ public final class NavSession {
             return RouteUpdate.NONE;
         }
         if (route.viaPortal() && !dimension.equals(route.dimension()) && dimension.equals(pin.get().dimension())) {
-            // Fix #11: through the portal; plan the rest of the way from where the player came out.
+            // through the portal: plan the rest of the way from where the player came out
             Optional<Route> next = planRoute(route.pinId(), dimension, player);
             if (next.isEmpty()) {
                 return RouteUpdate.NONE;

@@ -1,40 +1,48 @@
 package com.homebound.core.ui;
 
 /**
- * Every color the map, dialogs, HUD and toasts use (ARGB). Kept in pure Java so the contrast check
- * (NFR-07, {@code PaletteContrastTest}) can test the real values. Change a color here, not in a screen.
+ * Every color HomeBound draws with (ARGB). Most of them are Minecraft's own: the map parchment, the grey
+ * inventory panel and its label gray, the tooltip box, the dark advancement toast. They live here so the
+ * NFR-07 contrast test checks the real values.
  */
 public final class Palette {
-    // Map
-    public static final int UNEXPLORED = 0xFF16181B;
-    public static final int EXPLORED = 0xFFB8B29A;
-    public static final int TRAIL = 0xFF163A6B;
-    public static final int ROUTE = 0xFFFF4FA8;
+    // map
+    public static final int PARCHMENT = 0xFFD6BE96;
+    /** Darkest and brightest colors a vanilla map pixel can have (black wool in shadow, lit snow). */
+    public static final int MAP_DARKEST = 0xFF0D0D0D;
+    public static final int MAP_BRIGHTEST = 0xFFFFFFFF;
     public static final int OUTLINE = 0xFF000000;
-    /** Portals the player has used, on the map (black-outlined like pins). */
-    public static final int PORTAL = 0xFFB07CFF;
-    /** Dark box behind the selected pin's name, so white text stays readable on light ground. */
-    public static final int LABEL_BG = 0xC0000000;
+    public static final int TRAIL = 0xFFFFFFFF;
+    public static final int ROUTE = 0xFFE8473C;
+    public static final int PORTAL = 0xFFB46CFF;
+    /** Chunks explored before the map was painted (older saves). */
+    public static final int UNPAINTED = 0x40805A2C;
+    /** Behind pin names on the map and over pins in the world, like a vanilla name tag but darker. */
+    public static final int LABEL_BG = 0xA0000000;
 
-    // Text
+    // the grey vanilla panel (inventory / demo screen)
+    public static final int PANEL = 0xFFC6C6C6;
+    public static final int PANEL_TEXT = 0xFF404040;
+    public static final int PANEL_TEXT_DIM = 0xFF5E4A2E;
+    public static final int ROW_SELECTED = 0x80FFFFFF;
+    public static final int ROW_HOVER = 0x40FFFFFF;
+    public static final int STATUS = 0xFF8B1A10;
+    public static final int SLOT = 0xFF8B8B8B;
+    public static final int SLOT_SHADOW = 0xFF373737;
+    public static final int SLOT_LIGHT = 0xFFFFFFFF;
+    public static final int SLOT_PICKED = 0xFFFFFFFF;
+
+    // white text with shadow, used over the dimmed world and on vanilla buttons
     public static final int TEXT = 0xFFFFFFFF;
-    public static final int TEXT_DIM = 0xFF9A9A9A;
-    public static final int STATUS = 0xFFFFD866;
+    public static final int TEXT_GRAY = 0xFFAAAAAA;
+    public static final int TEXT_GOLD = 0xFFFFD34D;
 
-    // Panels
-    public static final int PANEL_BG = 0xF0101214;
-    public static final int CARD_BG = 0xE0202326;
-    public static final int BORDER = 0xFF5A5F66;
-    public static final int FOOTER_BG = 0xE0000000;
-    public static final int DIALOG_BG = 0xFF202326;
-    /** Dims the map behind a dialog (no text is drawn directly on it). */
-    public static final int BACKDROP = 0xA0000000;
-    public static final int ROW_SELECTED = 0x50FFFFFF;
-    public static final int ROW_HOVER = 0x25FFFFFF;
+    // the tooltip box (route HUD)
+    public static final int TOOLTIP_BG = 0xF0100010;
 
-    // HUD (drawn over the game world, which can be any color)
-    public static final int HUD_BG = 0xD8000000;
-    public static final int HUD_TEXT_DIM = 0xFFBBBBBB;
+    // the dark advancement toast
+    public static final int TOAST_BG = 0xFF212121;
+    public static final int TOAST_TITLE = 0xFFFFFF00;
 
     private Palette() {
     }
