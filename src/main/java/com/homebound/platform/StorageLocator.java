@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * Decides where nav_data.json lives (FR-11). Everything stays on the player's machine (NFR-02).
+ * Decides where nav_data.json lives. Everything stays on the player's machine.
  * <ul>
  *   <li>Singleplayer / LAN host: {@code saves/<world>/homebound/nav_data.json}</li>
  *   <li>Multiplayer: {@code <gameDir>/homebound/servers/<server address>/nav_data.json}</li>
@@ -31,10 +31,8 @@ final class StorageLocator {
         return mc.gameDirectory.toPath().resolve("homebound").resolve("servers").resolve(folder).resolve(FILE_NAME);
     }
 
-    /**
-     * FR-12: the name the player uses for this world in {@code guidance.disabledWorlds}: the singleplayer
-     * world's folder name, or the server address as typed in the server list.
-     */
+    // the name the player uses for this world in guidance.disabledWorlds: the singleplayer
+    // world's folder name, or the server address as typed in the server list.
     static String worldKey(Minecraft mc) {
         IntegratedServer singleplayer = mc.getSingleplayerServer();
         if (singleplayer != null) {
@@ -45,7 +43,7 @@ final class StorageLocator {
         return server == null ? "" : server.ip.trim();
     }
 
-    /** Turns a server address like "Play.Example.com:25565" into a safe folder name: "play.example.com_25565". */
+    // turns a server address like "Play.Example.com:25565" into a safe folder name: "play.example.com_25565"
     static String sanitize(String address) {
         String cleaned = address.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "_");
         cleaned = cleaned.replaceAll("^\\.+", "_");

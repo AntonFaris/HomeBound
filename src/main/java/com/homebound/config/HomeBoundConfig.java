@@ -4,7 +4,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.List;
 
-/** Client config, saved as config/homebound-client.toml. */
+// client config, saved as config/homebound-client.toml
 public final class HomeBoundConfig {
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.IntValue BREADCRUMB_SPACING;

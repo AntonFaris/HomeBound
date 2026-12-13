@@ -72,11 +72,16 @@ for every pin in the current dimension within `markers.range` blocks (horizontal
   x6) so far pins stay readable.
 
 ## `RouteLineRenderer`
-Rebuilt on the client tick (when the route changes, the player moves 2+ blocks, or every 10 ticks): points every
-block along the route within 80 blocks, each put on the ground with `Ground.at` (surface when the player is under
-the sky, a floor near the route's height otherwise). A step of a block or more becomes a flat piece plus a jump,
-like stairs. Drawn on `AFTER_TRANSLUCENT_BLOCKS` as a red band with a dark edge and white chevrons sliding
-towards the destination; a faint copy shows through blocks, except within 8 blocks of the camera.
+Rebuilt on the client tick (when the route changes, the player moves 2+ blocks, or every 10 ticks). The route's
+corners are rounded first (`Smoothing.chaikin`, 3 passes), then points every half block within 80 blocks are
+put on the ground with `Ground.at` (surface under the sky, a floor near the route's height otherwise). Heights
+are averaged over 3 points each side so a one block step becomes a short ramp, but never drop below the ground
+right next to a point (no clipping into block corners); +0.08 lift.
+Drawn on `AFTER_TRANSLUCENT_BLOCKS` as one ribbon like a navigation app line: a navy edge (`ROUTE_CASING`,
+half width 0.42) under a blue body (`ROUTE`, half width 0.29). Each point's sideways direction is taken from both
+neighbours, so neighbouring pieces share edges and the line has no gaps or overlaps at bends. A see-through copy
+of the body (no depth test) shows where terrain hides the line; it fades in from 4 to 12 blocks from the camera
+(up to alpha `0x58`) so it never covers the screen near the player's feet.
 
 ## `StorageLocator`
 - Singleplayer / LAN host: `<world folder>/homebound/nav_data.json`.
@@ -91,19 +96,6 @@ Remembers the last bed (normalized to the **head** block) or respawn anchor the 
 A system message with translation key `block.minecraft.set_spawn` within 100 game ticks of that click
 confirms it as the new respawn point. The memory is cleared after a match, on expiry, and on login.
 Known gap: `/spawnpoint` and other command-set spawns are not detected.
-
-## `RouteLineRenderer` (FR-05 ground route line)
-On `RenderLevelStageEvent` stage `AFTER_TRANSLUCENT_BLOCKS`, while a route is active in the current dimension:
-- Draws the route as world lines split into ≤ 2-block pieces, in three passes (immediate mode with the
-  vanilla lines shader, so width and depth test can be set):
-  1. a faint pink copy (alpha `0x55`, width 2) with **no depth test**: the route shows through hills and walls;
-  2. a dark edge (black, alpha `0xB0`, width 7), depth-tested, not writing depth;
-  3. the bright pink line (`Palette.ROUTE`, `#FF4FA8`, width 3.5), depth-tested.
-  Render state (depth, blend, cull, line width) is restored afterwards.
-- Only pieces within 96 blocks (horizontal) of the player are drawn.
-- Each piece end snaps to the `MOTION_BLOCKING` ground height when the chunk is loaded and that height is
-  within 4 blocks of the route's own height (so it doesn't jump onto treetops or cave ceilings); then +0.15.
-- Terrain in front hides the bright line and edge, but the faint copy stays visible.
 
 ## `KeyBindings`
 `OPEN_MAP`: translation key `key.homebound.open_map`, default `M`, category `key.categories.homebound`,

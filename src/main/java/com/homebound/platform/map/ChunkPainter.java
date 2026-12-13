@@ -21,7 +21,7 @@ public final class ChunkPainter {
     private static final int NEW_PER_TICK = 2;
     private int sweep;
 
-    /** Returns true if any chunk changed. */
+    // returns true if any chunk changed
     public boolean tick(MapTiles tiles, Set<Long> explored, Level level, String dim,
                         double px, double py, double pz, int radius) {
         int pcx = ChunkKey.ofBlock(px);

@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.function.IntSupplier;
 
 /**
- * Marks chunks as explored as the player moves (FR-06 fog of war). Every chunk within
+ * Marks chunks as explored as the player moves (fog of war). Every chunk within
  * {@code radius} chunks (a circle) of the player's chunk counts as explored. Work is only
  * done when the player enters a new chunk.
  */
@@ -25,7 +25,7 @@ public final class ExplorationTracker {
         this.radius = radius;
     }
 
-    /** @return true if any new chunk was marked explored (the data changed) */
+    // returns true if any new chunk was marked explored (the data changed)
     public boolean onPosition(String dimension, double x, double z) {
         int cx = ChunkKey.ofBlock(x);
         int cz = ChunkKey.ofBlock(z);

@@ -15,10 +15,10 @@ public final class MapViewport {
     private int bottom;
     private double centerX;
     private double centerZ;
-    /** Screen pixels per block. */
+    // screen pixels per block
     private double zoom = DEFAULT_ZOOM;
 
-    /** Sets the screen rectangle the map is drawn in. */
+    // sets the screen rectangle the map is drawn in
     public void setArea(int left, int top, int right, int bottom) {
         this.left = left;
         this.top = top;
@@ -59,13 +59,13 @@ public final class MapViewport {
         return centerZ + (screenY - (top + bottom) / 2.0) / zoom;
     }
 
-    /** Moves the map with the mouse: dragging right shows what is further left (west). */
+    // moves the map with the mouse: dragging right shows what is further left (west)
     public void panBy(double screenDx, double screenDy) {
         centerX -= screenDx / zoom;
         centerZ -= screenDy / zoom;
     }
 
-    /** Zooms by {@code factor}, keeping the world point under (screenX, screenY) in place. */
+    // zooms by factor, keeping the world point under (screenX, screenY) in place
     public void zoomAt(double factor, double screenX, double screenY) {
         double worldX = toWorldX(screenX);
         double worldZ = toWorldZ(screenY);
@@ -74,7 +74,7 @@ public final class MapViewport {
         centerZ = worldZ - (screenY - (top + bottom) / 2.0) / zoom;
     }
 
-    /** Zooms around the middle of the map (for the +/- buttons). */
+    // zooms around the middle of the map (for the +/- buttons)
     public void zoomCentered(double factor) {
         zoomAt(factor, (left + right) / 2.0, (top + bottom) / 2.0);
     }

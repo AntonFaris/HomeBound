@@ -1,8 +1,8 @@
 package com.homebound.core.route;
 
-/** A position along a route, in block coordinates (y is kept for the in-world route line). */
+// A position along a route, in block coordinates (y is kept for the in-world route line)
 public record Point(double x, double y, double z) {
-    /** Horizontal (x/z) distance; routes and the HUD measure distance on the ground plane. */
+    // horizontal (x/z) distance; routes and the HUD measure distance on the ground plane
     public double distanceTo(Point other) {
         return distance(x, z, other.x, other.z);
     }

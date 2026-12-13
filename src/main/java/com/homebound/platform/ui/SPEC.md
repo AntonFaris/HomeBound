@@ -16,14 +16,14 @@ Doesn't pause the game. Shows only the **current dimension**.
 | Unexplored | Bare parchment |
 | Explored | Block by block in vanilla map colors (`MapTextures`), one texture per 8 x 8 chunks; explored chunks not painted yet (older saves) get a light brown wash |
 | Breadcrumb | 2x2 white dot with a black edge |
-| Pin | Its vanilla map marker (`PinLook.mapIcon`), 12 px, 16 px when selected or hovered; stale pins translucent. Names on a dark strip below; the selected/hovered name always, others when zoomed in (or 12 pins or fewer) and only where they don't overlap another name |
+| Pin | Its vanilla map marker (`PinLook.mapIcon`), 12 px, 16 px when selected or hovered; stale pins translucent. Names on a dark strip below the marker, moved above it if below would cover another name or marker. The selected/hovered name is always drawn; others only when zoomed in (or 12 pins or fewer) and left out if both spots are covered |
 | Player | Vanilla white player marker, rotated to the facing; the off-map marker on the edge when outside the view |
 | Portal | Small purple mark with a black edge at each end of a recorded portal trip |
 | Cursor | Block coordinates in a dark label, top left |
 
 - Toolbar (top right): `Settings`, `Pin Here`, `Recenter`, `-`, `+`.
-- Route on the map: the previewed route, or else the active route (if in this dimension), as a red line on a
-  black edge; a route that ends at a portal ends in the vanilla red X. Zoom is remembered between openings.
+- Route on the map: the previewed route, or else the active route (if in this dimension), as a blue line
+  (`ROUTE`, 5 px) on a navy edge (`ROUTE_CASING`, 7 px), like a navigation app; a route that ends at a portal ends in the vanilla red X. Zoom is remembered between openings.
 - All colors come from `core/ui/Palette` (contrast-checked, NFR-07).
 - Route card (a grey panel along the bottom of the map, with the pin's item), WF-04:
 
@@ -65,14 +65,17 @@ Search: case-insensitive "name contains", current dimension only.
 
 ## `RouteHud` (FR-05, WF-05)
 A Forge GUI overlay (`route_hud`), drawn when a route is active in the current dimension, guidance is
-allowed (FR-12), the HUD isn't hidden (F1), the map or pin dialog isn't open, and the destination pin still
-exists. Top centre, 196 x 26, in a vanilla tooltip box:
-- **Arrow**: the vanilla green map marker, rotated to point at the guidance target relative to where the player looks.
-- **The pin's item**, the **destination name** (white) and **"N blocks"** left (gold).
-- **Next step** (grey): "Turn left/right in N blocks", "Turn left/right now" (< 3 blocks), "Continue straight",
+allowed (FR-12), the HUD isn't hidden (F1), no screen is open (chat is the exception), and the destination pin
+still exists. Top centre, 232 wide, laid out like a navigation app's directions banner:
+- **Green card** (`NAV_GREEN`, 32 tall, corners cut by 2 px, soft shadow): a big white arrow, rotated to point at
+  the guidance target relative to where the player looks; the **next step** in bold white; the **destination
+  name** under it (`NAV_TEXT_DIM`); the pin's item on the right.
+- **Darker strip** (`NAV_GREEN_DARK`, 14 tall): "N blocks left" and how the route was planned ("along your
+  trail", "straight line" or "through your portal").
+- Next step texts: "Turn left/right in N blocks", "Turn left/right now" (< 3 blocks), "Continue straight",
   or "Straight line (no trail)" for fallback routes with no turns. Within 16 blocks (route distance) of a pin
   more than 4 blocks above or below: "Pin is N blocks below/above you".
-On a route to a portal the top line reads "Name (via portal)" and the second line "Head for the portal", then
+On a route to a portal the name reads "Name (via portal)" and the step "Head for the portal", then
 "Walk into the portal" within 4 blocks. Guidance is recomputed every client tick (20x/s). Rerouting and
 arrival (FR-08) happen in `NavSession.updateRoute`.
 

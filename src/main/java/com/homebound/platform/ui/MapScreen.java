@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The map (FR-06, WF-02): a sheet of vanilla map parchment showing every explored block the way a map item
+ * The map: a sheet of vanilla map parchment showing every explored block the way a map item
  * would, with vanilla map markers for the player and the pins. The pin list sits on the grey inventory panel.
  */
 public final class MapScreen extends Screen {
@@ -63,7 +63,7 @@ public final class MapScreen extends Screen {
     private Button cancelRouteButton;
     private Button editButton;
     private Button closePreviewButton;
-    // a planned route shown on the map with a Start button (WF-04), not running yet
+    // a planned route shown on the map with a Start button, not running yet
     private Route preview;
     private String selectedPinId;
     private List<Pin> listed = List.of();
@@ -218,7 +218,7 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /** The painted map, one texture per 8 x 8 chunk region, plus explored chunks that haven't been painted yet. */
+    // the painted map, one texture per 8 x 8 chunk region, plus explored chunks that haven't been painted yet
     private void drawTerrain(GuiGraphics g, String dim) {
         int size = MapTiles.REGION_PIXELS;
         int rx0 = Math.floorDiv((int) Math.floor(view.toWorldX(view.left())), size);
@@ -304,7 +304,7 @@ public final class MapScreen extends Screen {
             for (int i = 0; i < pts.size() - 1; i++) {
                 line(g, view.toScreenX(pts.get(i).x()), view.toScreenY(pts.get(i).z()),
                         view.toScreenX(pts.get(i + 1).x()), view.toScreenY(pts.get(i + 1).z()),
-                        pass == 0 ? 3 : 1, pass == 0 ? Palette.OUTLINE : Palette.ROUTE);
+                        pass == 0 ? 3 : 2, pass == 0 ? Palette.ROUTE_CASING : Palette.ROUTE);
             }
         }
         if (route.viaPortal()) {
@@ -352,9 +352,14 @@ public final class MapScreen extends Screen {
         if (selected != null && selected.dimension().equals(dim)) {
             order.add(selected);
         }
-        // names: the selected / hovered pin always, the rest only where they don't land on another name
+        // names go under the marker, or above it if that spot would cover another name or marker. The
+        // selected / hovered name is always drawn; the rest are left out when both spots are taken
         boolean names = view.zoom() >= 2 || pins.size() <= 12;
         List<int[]> taken = new ArrayList<>();
+        for (Pin pin : order) {
+            int half = pin == selected || pin == hovered ? 8 : 6;
+            taken.add(new int[]{screenX(pin) - half, screenY(pin) - half, screenX(pin) + half, screenY(pin) + half});
+        }
         for (int i = order.size() - 1; i >= 0; i--) {
             Pin pin = order.get(i);
             boolean always = pin == selected || pin == hovered;
@@ -362,13 +367,18 @@ public final class MapScreen extends Screen {
                 continue;
             }
             int w = font.width(pin.name()) + 4;
-            int top = screenY(pin) + (always ? 10 : 8);
-            int[] box = {screenX(pin) - w / 2, top, screenX(pin) + w / 2, top + 10};
-            if (!always && taken.stream().anyMatch(t -> box[0] < t[2] && t[0] < box[2] && box[1] < t[3] && t[1] < box[3])) {
-                continue;
+            int below = screenY(pin) + (always ? 10 : 8);
+            int[] box = labelBox(pin, w, below);
+            if (overlaps(box, taken)) {
+                int[] above = labelBox(pin, w, screenY(pin) - (always ? 10 : 8) - 10);
+                if (!overlaps(above, taken)) {
+                    box = above;
+                } else if (!always) {
+                    continue;
+                }
             }
             taken.add(box);
-            label(g, pin.name(), screenX(pin), top);
+            label(g, pin.name(), screenX(pin), box[1]);
         }
 
         // markers go on top of the names so a name never hides a pin
@@ -382,6 +392,14 @@ public final class MapScreen extends Screen {
         }
     }
 
+    private int[] labelBox(Pin pin, int w, int top) {
+        return new int[]{screenX(pin) - w / 2, top, screenX(pin) + w / 2, top + 10};
+    }
+
+    private static boolean overlaps(int[] box, List<int[]> taken) {
+        return taken.stream().anyMatch(t -> box[0] < t[2] && t[0] < box[2] && box[1] < t[3] && t[1] < box[3]);
+    }
+
     private int screenX(Pin pin) {
         return (int) Math.floor(view.toScreenX(pin.x() + 0.5));
     }
@@ -390,7 +408,7 @@ public final class MapScreen extends Screen {
         return (int) Math.floor(view.toScreenY(pin.z() + 0.5));
     }
 
-    /** White text on a dark strip, like the names under banners on a vanilla map. */
+    // white text on a dark strip, like the names under banners on a vanilla map
     private void label(GuiGraphics g, String text, int cx, int top) {
         int w = font.width(text);
         g.fill(cx - w / 2 - 2, top, cx + w - w / 2 + 1, top + 10, Palette.LABEL_BG);
@@ -646,7 +664,7 @@ public final class MapScreen extends Screen {
                 player.getBlockX(), player.getBlockY(), player.getBlockZ()));
     }
 
-    /** FR-03: right-clicking explored ground opens the new-pin dialog there. */
+    // right-clicking explored ground opens the new-pin dialog there
     private void newPinAt(String dim, double worldX, double worldZ) {
         int bx = (int) Math.floor(worldX);
         int bz = (int) Math.floor(worldZ);
@@ -676,7 +694,7 @@ public final class MapScreen extends Screen {
         }
     }
 
-    /** WF-04: plan a route to the selected pin and show it with Start / Cancel. */
+    // plan a route to the selected pin and show it with Start / Cancel
     private void routeSelected() {
         Pin pin = selectedPin();
         LocalPlayer player = minecraft == null ? null : minecraft.player;
@@ -703,7 +721,7 @@ public final class MapScreen extends Screen {
         onClose();
     }
 
-    /** FR-10: one click stops guidance; the HUD and route line are gone on the next frame. */
+    // one click stops guidance; the HUD and route line are gone on the next frame
     private void cancelRoute() {
         if (session.cancelRoute()) {
             showStatus(Component.translatable("screen.homebound.route_cancelled"));

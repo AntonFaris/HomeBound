@@ -1,7 +1,7 @@
 package com.homebound.core.route;
 
 /**
- * What the HUD shows right now (FR-05).
+ * What the HUD shows right now.
  *
  * @param remaining     horizontal blocks left along the route
  * @param target        the point the HUD arrow points at (a little way ahead along the route)

@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * Plans a route that follows the player's own breadcrumb trail (FR-04). Ground the player has
+ * Plans a route that follows the player's own breadcrumb trail. Ground the player has
  * already walked is known to be walkable, so the route prefers it.
  *
  * <p>The graph:
@@ -30,7 +30,7 @@ public final class TrailRouter {
     public static final double LINK_RADIUS = 12.0;
     public static final double LINK_MAX_DY = 3.0;
     public static final double OFF_TRAIL_PENALTY = 2.0;
-    /** Waypoints closer than this to a straight line through their neighbours are dropped. */
+    // waypoints closer than this to a straight line through their neighbours are dropped
     public static final double SIMPLIFY_TOLERANCE = 3.0;
 
     private TrailRouter() {
@@ -150,7 +150,7 @@ public final class TrailRouter {
         open.add(new double[]{cost + heuristic(toX, toZ, goal), to});
     }
 
-    /** Straight-line distance: never more than the real cost, so A* stays correct. */
+    // Straight-line distance: never more than the real cost, so A* stays correct
     private static double heuristic(double x, double z, Point goal) {
         return Point.distance(x, z, goal.x(), goal.z());
     }
@@ -171,10 +171,8 @@ public final class TrailRouter {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
     }
 
-    /**
-     * Removes waypoints that barely change direction (Ramer–Douglas–Peucker on x/z), so small
-     * wobbles in a walked trail don't become "turns". The first and last points are always kept.
-     */
+    // removes waypoints that barely change direction (Ramer–Douglas–Peucker on x/z), so small
+    // wobbles in a walked trail don't become "turns". The first and last points are always kept.
     static List<Point> simplify(List<Point> points, double tolerance) {
         if (points.size() <= 2) {
             return points;
@@ -214,7 +212,7 @@ public final class TrailRouter {
         }
     }
 
-    /** Horizontal distance from p to the segment a-b. */
+    // horizontal distance from p to the segment a-b
     static double distanceToSegment(Point p, Point a, Point b) {
         double abx = b.x() - a.x();
         double abz = b.z() - a.z();

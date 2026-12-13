@@ -3,7 +3,7 @@ package com.homebound.core.model;
 import java.util.List;
 
 /**
- * The 8 pin swatches (FR-03). Each one is a Minecraft dye color, so a pin can be drawn with the matching
+ * The 8 pin swatches. Each one is a Minecraft dye color, so a pin can be drawn with the matching
  * vanilla banner marker on the map and a banner item in the lists.
  */
 public final class PinColors {
@@ -30,7 +30,7 @@ public final class PinColors {
     private PinColors() {
     }
 
-    /** Dye id (0 = white ... 15 = black) closest to a color. Saves from before the dye swatches use other colors. */
+    // dye id (0 = white ... 15 = black) closest to a color. Saves from before the dye swatches use other colors.
     public static int dyeId(int argb) {
         int best = 0;
         long bestDist = Long.MAX_VALUE;

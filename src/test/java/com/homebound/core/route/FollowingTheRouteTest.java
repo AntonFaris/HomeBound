@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Walks a player along planned routes tick by tick, the way the game does, and checks FR-08 holds up. */
+// walks a player along planned routes tick by tick, the way the game does, and checks rerouting holds up
 class FollowingTheRouteTest {
     private static final String OW = "minecraft:overworld";
     private static final double TICK_STEP = 0.28; // sprinting speed per tick
@@ -35,7 +35,7 @@ class FollowingTheRouteTest {
         }
     }
 
-    /** Follows the route with some sideways wobble; returns every update result along the way. */
+    // follows the route with some sideways wobble; returns every update result along the way
     private static List<NavSession.RouteUpdate> follow(NavSession session, double wobble, long seed) {
         Random random = new Random(seed);
         List<NavSession.RouteUpdate> results = new ArrayList<>();

@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/** Route events (FR-08 reroute / arrival) and the FR-12 notice, drawn like a vanilla advancement toast. */
+// route events (reroute / arrival) and the directions-off notice, drawn like a vanilla advancement toast
 public final class NoticeToast implements Toast {
     private static final long DISPLAY_MS = 4000;
 
@@ -23,7 +23,7 @@ public final class NoticeToast implements Toast {
         this.icon = icon;
     }
 
-    /** {@code detail} may be null. */
+    // detail may be null
     public static void show(Component title, Component detail, ItemStack icon) {
         Minecraft.getInstance().getToasts().addToast(new NoticeToast(title, detail, icon));
     }

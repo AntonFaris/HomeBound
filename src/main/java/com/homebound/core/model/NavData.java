@@ -10,20 +10,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Everything HomeBound stores for one world / server. Serialized to nav_data.json. */
+// Everything HomeBound stores for one world / server. Serialized to nav_data.json.
 public final class NavData {
     public static final int SCHEMA_VERSION = 1;
 
     private final List<Pin> pins = new ArrayList<>();
-    /** Portal trips the player made, newest last. */
+    // portal trips the player made, newest last
     private final List<PortalLink> portals = new ArrayList<>();
-    /** Dimension id -> checkpoints, oldest first. */
+    // dimension id -> checkpoints, oldest first
     private final Map<String, Deque<Breadcrumb>> breadcrumbs = new LinkedHashMap<>();
-    /** Dimension id -> explored chunks, packed with {@link ChunkKey}. */
+    // dimension id -> explored chunks, packed with ChunkKey
     private final Map<String, Set<Long>> explored = new LinkedHashMap<>();
-    /** Next number for the "Saved Pin N" default name. */
+    // next number for the "Saved Pin N" default name
     private int nextPinNumber = 1;
-    /** The pin the player is being routed to, so the route comes back after rejoining; null if none. */
+    // the pin the player is being routed to, so the route comes back after rejoining; null if none
     private String activeRoutePinId;
 
     public List<Pin> pins() {
@@ -34,7 +34,7 @@ public final class NavData {
         return portals;
     }
 
-    /** Read-only lookup that doesn't create an entry for an unvisited dimension. */
+    // Read-only lookup that doesn't create an entry for an unvisited dimension
     public Collection<Breadcrumb> breadcrumbsOrEmpty(String dimension) {
         Deque<Breadcrumb> trail = breadcrumbs.get(dimension);
         return trail == null ? List.of() : trail;
@@ -44,12 +44,12 @@ public final class NavData {
         return explored;
     }
 
-    /** The explored chunks of a dimension, created on first use. */
+    // the explored chunks of a dimension, created on first use
     public Set<Long> explored(String dimension) {
         return explored.computeIfAbsent(dimension, d -> new HashSet<>());
     }
 
-    /** Read-only lookup that doesn't create an entry for an unvisited dimension. */
+    // Read-only lookup that doesn't create an entry for an unvisited dimension
     public Set<Long> exploredOrEmpty(String dimension) {
         return explored.getOrDefault(dimension, Set.of());
     }

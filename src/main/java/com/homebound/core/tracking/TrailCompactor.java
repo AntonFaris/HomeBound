@@ -13,13 +13,13 @@ import java.util.List;
  * shrink to their two ends, so a long walk keeps its whole shape (including the way home).
  */
 public final class TrailCompactor {
-    /** A checkpoint is dropped only if the trail without it stays within this many blocks (sideways or up/down). */
+    // A checkpoint is dropped only if the trail without it stays within this many blocks (sideways or up/down)
     public static final double TOLERANCE = 4.0;
 
     private TrailCompactor() {
     }
 
-    /** Simplifies the oldest half of {@code trail} in place. Segment starts and the last old point are kept. */
+    // simplifies the oldest half of trail in place. Segment starts and the last old point are kept.
     public static void compactOldestHalf(Deque<Breadcrumb> trail) {
         int half = trail.size() / 2;
         if (half < 3) {
@@ -42,7 +42,7 @@ public final class TrailCompactor {
         }
     }
 
-    /** RDP over old[from..to] (one segment), appending the kept points to {@code out} in order. */
+    // RDP over old[from..to] (one segment), appending the kept points to out in order
     private static void simplifyRun(List<Breadcrumb> old, int from, int to, List<Breadcrumb> out) {
         boolean[] keep = new boolean[to - from + 1];
         keep[0] = true;
@@ -75,7 +75,7 @@ public final class TrailCompactor {
         }
     }
 
-    /** How far p is from the straight line a-b: the larger of the sideways and the up/down distance. */
+    // how far p is from the straight line a-b: the larger of the sideways and the up/down distance
     static double deviation(Breadcrumb p, Breadcrumb a, Breadcrumb b) {
         double abx = b.x() - a.x();
         double abz = b.z() - a.z();

@@ -64,5 +64,9 @@
   "screen.homebound.save": "Save",
   "screen.homebound.delete": "Delete",
   "screen.homebound.locked_name": "This pin's name can't be changed",
-  "hud.homebound.to_portal": "Head for the portal"
+  "hud.homebound.to_portal": "Head for the portal",
+  "hud.homebound.left": "%s blocks left",
+  "hud.homebound.how_trail": "along your trail",
+  "hud.homebound.how_straight": "straight line",
+  "hud.homebound.how_portal": "through your portal"
 }

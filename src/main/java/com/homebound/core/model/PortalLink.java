@@ -6,14 +6,14 @@ package com.homebound.core.model;
  */
 public record PortalLink(String fromDimension, int fromX, int fromY, int fromZ,
                          String toDimension, int toX, int toY, int toZ) {
-    /** Two trips within this many blocks (horizontal, at both ends) count as the same pair of portals. */
+    // two trips within this many blocks (horizontal, at both ends) count as the same pair of portals
     public static final int SAME_PORTAL_DISTANCE = 16;
 
     public PortalLink reversed() {
         return new PortalLink(toDimension, toX, toY, toZ, fromDimension, fromX, fromY, fromZ);
     }
 
-    /** True if {@code other} joins the same two portals, in either direction. */
+    // true if other joins the same two portals, in either direction
     public boolean samePortalsAs(PortalLink other) {
         return matches(other) || matches(other.reversed());
     }

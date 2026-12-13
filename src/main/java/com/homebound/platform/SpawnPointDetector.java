@@ -19,7 +19,7 @@ import java.util.Optional;
  */
 final class SpawnPointDetector {
     static final String SET_SPAWN_KEY = "block.minecraft.set_spawn";
-    /** The message must arrive within this many game ticks of the click. */
+    // the message must arrive within this many game ticks of the click
     private static final long CLICK_WINDOW_TICKS = 100;
 
     record SpawnBlock(String dimension, BlockPos pos) {
@@ -40,7 +40,7 @@ final class SpawnPointDetector {
         }
     }
 
-    /** @return the bed / anchor that was just set as the respawn point, if this message confirms one */
+    // returns the bed / anchor that was just set as the respawn point, if this message confirms one
     Optional<SpawnBlock> onSystemMessage(Component message, long gameTime) {
         if (lastClicked == null || !isSetSpawnMessage(message)) {
             return Optional.empty();

@@ -3,7 +3,7 @@ package com.homebound.core.model;
 import java.util.Objects;
 import java.util.UUID;
 
-/** A saved location. Mutable so pins can be renamed, recolored or moved in place. */
+// A saved location. Mutable so pins can be renamed, recolored or moved in place.
 public final class Pin {
     private final String id;
     private final PinType type;
@@ -14,7 +14,7 @@ public final class Pin {
     private int y;
     private int z;
     private int color;
-    /** True when the backing bed / anchor appears to be gone (HOME_RESPAWN only). */
+    // true when the backing bed / anchor appears to be gone (HOME_RESPAWN only)
     private boolean stale;
 
     public Pin(String id, PinType type, String name, String dimension, int x, int y, int z, int color,

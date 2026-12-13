@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * NFR-07: text and markers need at least 4.5:1 contrast against what they are drawn on.
+ * text and markers need at least 4.5:1 contrast against what they are drawn on.
  * Translucent backgrounds are checked over every surface they can sit on.
  */
 class PaletteContrastTest {
@@ -32,7 +32,8 @@ class PaletteContrastTest {
         textOn(ROW_HOVER, new int[]{PANEL}, PANEL_TEXT, PANEL_TEXT_DIM);             // hovered row
         textOn(LABEL_BG, MAP_GROUND, TEXT);                                          // pin names on the map
         textOn(LABEL_BG, ANY_WORLD, TEXT);                                           // pin labels in the world
-        textOn(TOOLTIP_BG, ANY_WORLD, TEXT, TEXT_GRAY, TEXT_GOLD);                   // route HUD
+        textOn(NAV_GREEN, new int[]{WHITE}, TEXT);                                   // directions banner
+        textOn(NAV_GREEN_DARK, new int[]{WHITE}, TEXT, NAV_TEXT_DIM);                // banner strip
         textOn(TOAST_BG, new int[]{WHITE}, TOAST_TITLE, TEXT);                       // toasts
     }
 
@@ -40,9 +41,9 @@ class PaletteContrastTest {
     void markersStandOutFromTheirBackground() {
         // each marker has a black edge and a bright body; one of them must work on every background
         marker("trail dot", MAP_GROUND, OUTLINE, TRAIL);
-        marker("route on the map", MAP_GROUND, OUTLINE, ROUTE);
+        marker("route on the map", MAP_GROUND, ROUTE_CASING, ROUTE);
         marker("portal", MAP_GROUND, OUTLINE, PORTAL);
-        marker("route line in the world", ANY_WORLD, OUTLINE, ROUTE);
+        marker("route line in the world", ANY_WORLD, ROUTE_CASING, ROUTE);
     }
 
     private static void textOn(int background, int[] under, int... textColors) {

@@ -92,7 +92,7 @@ public final class SettingsScreen extends Screen {
         return CycleButton.onOffBuilder(value.get());
     }
 
-    /** A button cycling through preset numbers (plus the current value if it was set by hand in the file). */
+    // A button cycling through preset numbers (plus the current value if it was set by hand in the file)
     private static CycleButton.Builder<Integer> number(ForgeConfigSpec.IntValue value, String unitKey, Integer... presets) {
         TreeSet<Integer> values = new TreeSet<>(List.of(presets));
         values.add(value.get());
@@ -116,7 +116,7 @@ public final class SettingsScreen extends Screen {
                 .anyMatch(entry -> entry != null && entry.strip().toLowerCase(Locale.ROOT).equals(key));
     }
 
-    /** FR-12: adds or removes the current world in {@code guidance.disabledWorlds}. */
+    // adds or removes the current world in guidance.disabledWorlds
     private static void setDenied(String worldKey, boolean denied) {
         String key = worldKey.strip().toLowerCase(Locale.ROOT);
         List<String> list = new ArrayList<>();

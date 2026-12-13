@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class RouteFollowerTest {
     private static final double EPS = 1e-6;
 
-    /** East 100 blocks, then a right turn south for 50. */
+    // east 100 blocks, then a right turn south for 50
     private static RouteFollower eastThenSouth() {
         List<Point> pts = List.of(new Point(0, 64, 0), new Point(100, 64, 0), new Point(100, 64, 50));
         return new RouteFollower(new Route("p", "minecraft:overworld", pts, Route.lengthOf(pts), true));

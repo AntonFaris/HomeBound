@@ -17,7 +17,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** NFR-08: at least 100 pins and a large explored map stay fast and fully saved. */
+// at least 100 pins and a large explored map stay fast and fully saved
 class ScaleTest {
     private static final String OW = "minecraft:overworld";
     private static final int PINS = 200;
@@ -25,7 +25,7 @@ class ScaleTest {
     @TempDir
     Path dir;
 
-    /** 200 pins, a full 2000-checkpoint trail and ~40,000 explored chunks (a 3,200 × 3,200 block area). */
+    // 200 pins, a full 2000-checkpoint trail and ~40,000 explored chunks (a 3,200 × 3,200 block area)
     private static NavSession bigWorld() {
         NavSession session = new NavSession(new NavData(), () -> 10, () -> 2000, () -> 4, () -> { });
         Random random = new Random(7);

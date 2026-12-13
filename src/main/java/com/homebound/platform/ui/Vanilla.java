@@ -4,7 +4,7 @@ import com.homebound.core.ui.Palette;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
-/** Draws HomeBound's screens out of Minecraft's own textures: the grey panel, item slots, the map parchment. */
+// Draws HomeBound's screens out of Minecraft's own textures: the grey panel, item slots, the map parchment
 public final class Vanilla {
     public static final ResourceLocation PANEL = ResourceLocation.withDefaultNamespace("textures/gui/demo_background.png");
     public static final ResourceLocation MAP_BACKGROUND = ResourceLocation.withDefaultNamespace("textures/map/map_background.png");
@@ -26,12 +26,12 @@ public final class Vanilla {
     private Vanilla() {
     }
 
-    /** The grey bevelled panel behind inventories. */
+    // the grey bevelled panel behind inventories
     public static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.blitNineSliced(PANEL, x, y, w, h, 4, 248, 166, 0, 0);
     }
 
-    /** An inventory slot, 18 x 18. */
+    // an inventory slot, 18 x 18
     public static void slot(GuiGraphics g, int x, int y) {
         g.fill(x, y, x + 18, y + 18, Palette.SLOT);
         g.fill(x, y, x + 17, y + 1, Palette.SLOT_SHADOW);
@@ -40,7 +40,7 @@ public final class Vanilla {
         g.fill(x + 17, y + 1, x + 18, y + 18, Palette.SLOT_LIGHT);
     }
 
-    /** A sheet of map paper with the torn vanilla map border, any size. */
+    // A sheet of map paper with the torn vanilla map border, any size
     public static void parchment(GuiGraphics g, int x, int y, int w, int h) {
         int mid = MAP_TEX - 2 * EDGE;
         g.fill(x + EDGE, y + EDGE, x + w - EDGE, y + h - EDGE, Palette.PARCHMENT);
@@ -64,12 +64,12 @@ public final class Vanilla {
         g.blit(MAP_BACKGROUND, x, y, u, v, w, h, MAP_TEX, MAP_TEX);
     }
 
-    /** One vanilla map marker, centred on (cx, cy), {@code size} pixels across. */
+    // one vanilla map marker, centred on (cx, cy), size pixels across
     public static void icon(GuiGraphics g, int index, int cx, int cy, int size) {
         g.blit(MAP_ICONS, cx - size / 2, cy - size / 2, size, size, (index % 16) * 8, (index / 16) * 8f, 8, 8, 128, 128);
     }
 
-    /** Same, but at the pose's origin, for rotated markers. */
+    // Same, but at the pose's origin, for rotated markers
     public static void iconAtOrigin(GuiGraphics g, int index, int size) {
         icon(g, index, 0, 0, size);
     }

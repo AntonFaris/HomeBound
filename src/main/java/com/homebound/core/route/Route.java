@@ -3,7 +3,7 @@ package com.homebound.core.route;
 import java.util.List;
 
 /**
- * A planned route to a pin (FR-04).
+ * A planned route to a pin.
  *
  * @param pinId      the destination pin
  * @param dimension  the dimension the route is in
@@ -23,12 +23,12 @@ public record Route(String pinId, String dimension, List<Point> points, double l
         }
     }
 
-    /** A route that ends at the pin itself. */
+    // A route that ends at the pin itself
     public Route(String pinId, String dimension, List<Point> points, double length, boolean usesTrail) {
         this(pinId, dimension, points, length, usesTrail, false);
     }
 
-    /** The same route, marked as leading to a portal. */
+    // the same route, marked as leading to a portal
     public Route toPortal() {
         return new Route(pinId, dimension, points, length, usesTrail, true);
     }

@@ -19,7 +19,7 @@ It only runs on your game. Servers don't need it, it doesn't teleport you, and i
 - **Your own pins.** Right-click the map or press **Pin Here**, give it a name and a banner color. Pins can be
   searched, renamed, recolored and deleted (World Origin and Home can't be deleted).
 - **Directions.** Pick a pin, press **Set Route**, then **Start**. A box at the top of the screen shows an arrow,
-  the blocks left and the next turn ("Turn right in 24 blocks"), and a red path with moving arrows is drawn on the
+  the blocks left and the next turn ("Turn right in 24 blocks"), and a smooth blue line is drawn on the
   ground. Routes follow ground you've already walked and go around lava, cliffs and water near you.
 - **Rerouting.** Wander more than 10 blocks off the path and a new one is planned from where you are. Within
   3 blocks of the pin you get a "Destination Reached" toast and the route clears.

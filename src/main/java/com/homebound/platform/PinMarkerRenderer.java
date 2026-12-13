@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Pins near the player get a beacon beam in their dye color (the real vanilla beam) and a name tag with the
- * distance, so a pin can be spotted over hills from far away. Hidden while directions are off (FR-12) or
+ * distance, so a pin can be spotted over hills from far away. Hidden while directions are off or
  * turned off in the settings.
  */
 final class PinMarkerRenderer {

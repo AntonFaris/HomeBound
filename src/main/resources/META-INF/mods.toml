@@ -9,6 +9,9 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 displayURL="https://github.com/AntonFaris/HomeBound"
+# shown next to the mod in the Mods list
+logoFile="Logo.png"
+logoBlur=false
 credits="CSCI 380, Group 12"
 description='''${mod_description}
 

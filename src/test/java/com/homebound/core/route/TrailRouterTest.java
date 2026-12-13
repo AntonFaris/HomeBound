@@ -15,7 +15,7 @@ class TrailRouterTest {
     private static final String OW = "minecraft:overworld";
     private static final double EPS = 1e-6;
 
-    /** An L-shaped trail: east along z = 0 from x = 0 to 100, then south along x = 100 to z = 100. */
+    // An L-shaped trail: east along z = 0 from x = 0 to 100, then south along x = 100 to z = 100
     private static List<Breadcrumb> lTrail() {
         List<Breadcrumb> trail = new ArrayList<>();
         for (int x = 0; x <= 100; x += 10) {
@@ -93,7 +93,7 @@ class TrailRouterTest {
 
     @Test
     void plansAFullTwoThousandCrumbTrailWellUnderOneSecond() {
-        // NFR-01: a random walk filling the default 2000-checkpoint cap.
+        // a random walk filling the default 2000-checkpoint cap.
         Random random = new Random(42);
         List<Breadcrumb> trail = new ArrayList<>();
         double x = 0;

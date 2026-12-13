@@ -7,7 +7,7 @@ import java.util.Deque;
 import java.util.function.IntSupplier;
 
 /**
- * Turns the player's per-tick position into breadcrumb checkpoints (FR-01).
+ * Turns the player's per-tick position into breadcrumb checkpoints.
  * <ul>
  *   <li>A checkpoint is logged once the player is {@code spacing} blocks (horizontally) from the last one.</li>
  *   <li>Each dimension keeps at most {@code cap} checkpoints. When full, the oldest half is first
@@ -17,7 +17,7 @@ import java.util.function.IntSupplier;
  * </ul>
  */
 public final class BreadcrumbTracker {
-    /** A per-tick horizontal move larger than this is treated as a teleport, not walking. */
+    // A per-tick horizontal move larger than this is treated as a teleport, not walking
     public static final double TELEPORT_DISTANCE = 64.0;
 
     private final NavData data;
@@ -35,12 +35,12 @@ public final class BreadcrumbTracker {
         this.cap = cap;
     }
 
-    /** Forces the next checkpoint to start a new trail segment (e.g. after a respawn). */
+    // forces the next checkpoint to start a new trail segment (e.g. after a respawn).
     public void breakSegment() {
         newSegment = true;
     }
 
-    /** @return true if a checkpoint was recorded (the data changed) */
+    // returns true if a checkpoint was recorded (the data changed)
     public boolean onPosition(String dimension, double x, double y, double z) {
         if (lastDimension == null || !lastDimension.equals(dimension)
                 || horizontalDistSq(x, z, lastX, lastZ) > TELEPORT_DISTANCE * TELEPORT_DISTANCE) {

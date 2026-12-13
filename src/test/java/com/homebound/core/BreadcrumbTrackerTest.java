@@ -23,7 +23,7 @@ class BreadcrumbTrackerTest {
         return new BreadcrumbTracker(data, () -> SPACING, () -> cap);
     }
 
-    /** Walks in the overworld from x = 0 along +X, one step per tick, like a real player would. */
+    // walks in the overworld from x = 0 along +X, one step per tick, like a real player would
     private static void walk(BreadcrumbTracker t, double toX, double step) {
         int steps = (int) Math.round(toX / step);
         for (int i = 0; i <= steps; i++) {

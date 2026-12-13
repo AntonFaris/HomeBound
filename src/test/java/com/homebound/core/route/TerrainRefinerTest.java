@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TerrainRefinerTest {
     private static final String OW = "minecraft:overworld";
 
-    /** Flat ground at y = 64 over x, z in [-30, 30]. */
+    // flat ground at y = 64 over x, z in [-30, 30]
     private static TerrainGrid flat() {
         TerrainGrid grid = new TerrainGrid(-30, -30, 61);
         for (int x = -30; x <= 30; x++) {
@@ -27,7 +27,7 @@ class TerrainRefinerTest {
         return new Route("p", OW, pts, Route.lengthOf(pts), false);
     }
 
-    /** Every piece of the route can be walked on the grid (no lava, no cliffs, no water). */
+    // every piece of the route can be walked on the grid (no lava, no cliffs, no water)
     private static void assertWalkable(TerrainGrid grid, Route route) {
         List<Point> pts = route.points();
         for (int i = 0; i < pts.size() - 1; i++) {

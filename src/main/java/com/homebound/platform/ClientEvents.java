@@ -43,13 +43,13 @@ import java.nio.file.Path;
  * Every handler is wrapped so a HomeBound bug can never crash the game.
  */
 public final class ClientEvents {
-    /** Wait this long after joining before reading the world spawn (the spawn packet comes after login). */
+    // wait this long after joining before reading the world spawn (the spawn packet comes after login)
     private static final int SETTLE_TICKS = 20;
-    /** If the server never sends a real spawn point, accept whatever we have after this long (60 s). */
+    // if the server never sends a real spawn point, accept whatever we have after this long (60 s)
     private static final int ORIGIN_TIMEOUT_TICKS = 1200;
-    /** Breadcrumbs and explored chunks are saved at most this often (pin changes are saved immediately). */
+    // breadcrumbs and explored chunks are saved at most this often (pin changes are saved immediately)
     private static final long TRACKING_SAVE_INTERVAL_MS = 30_000;
-    /** Reroutes happen straight away, but the "Off route" toast shows at most this often. */
+    // reroutes happen straight away, but the "Off route" toast shows at most this often
     private static final long REROUTE_TOAST_INTERVAL_MS = 5_000;
 
     private static ClientEvents instance;
@@ -62,22 +62,22 @@ public final class ClientEvents {
     private NavSession session;
     private MapTileStore tileStore;
     private MapTiles tiles;
-    /** FR-12: this world's name for the {@code guidance.disabledWorlds} config list. */
+    // this world's name for the guidance.disabledWorlds config list
     private String worldKey = "";
     private int ticksSinceLogin;
-    /** Ticks since the last login or respawn / dimension change; see {@link #isSettled}. */
+    // ticks since the last login or respawn / dimension change; see isSettled()
     private int ticksSinceReset;
     private boolean originChecked;
     private boolean pendingRespawnCheck;
     private boolean trackingDirty;
     private long lastTrackingSave;
     private long lastRerouteToast;
-    /** Where the player last stood (settled), to record a portal trip when the dimension changes. */
+    // where the player last stood (settled), to record a portal trip when the dimension changes
     private String lastDimension;
     private int lastX;
     private int lastY;
     private int lastZ;
-    /** A death respawn into another dimension isn't a portal trip. */
+    // A death respawn into another dimension isn't a portal trip
     private boolean diedSinceLastPosition;
 
     private ClientEvents() {
@@ -94,18 +94,18 @@ public final class ClientEvents {
         }
     }
 
-    /** Puts HomeBound's {@link SettingsScreen} behind the Config button in the Mods list. */
+    // Puts HomeBound's SettingsScreen behind the Config button in the Mods list
     public static void registerConfigScreen(ModLoadingContext context) {
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SettingsScreen(parent)));
     }
 
-    /** FR-12: the current world's name for {@code guidance.disabledWorlds}; empty outside a world. */
+    // the current world's name for guidance.disabledWorlds; empty outside a world
     public static String worldKey() {
         return instance == null || instance.session == null ? "" : instance.worldKey;
     }
 
-    /** The current world's session, or null when not in a world. Used by the HUD and route line. */
+    // the current world's session, or null when not in a world. Used by the HUD and route line.
     public static NavSession session() {
         return instance == null ? null : instance.session;
     }
@@ -211,7 +211,7 @@ public final class ClientEvents {
         }
     }
 
-    /** FR-05 / FR-08: refresh the HUD guidance; announce a reroute or an arrival with a toast. */
+    // refresh the HUD guidance; announce a reroute or an arrival with a toast
     private void updateRoute(String dimension, LocalPlayer player) {
         Point here = new Point(player.getX(), player.getY(), player.getZ());
         RouteFollower active = session.activeRoute();
@@ -248,7 +248,7 @@ public final class ClientEvents {
         }
     }
 
-    /** A settled position in a new dimension (not after a death) records the portal trip. */
+    // A settled position in a new dimension (not after a death) records the portal trip
     private void trackPortals(String dimension, LocalPlayer player) {
         int x = (int) Math.floor(player.getX());
         int y = (int) Math.floor(player.getY());
@@ -270,7 +270,7 @@ public final class ClientEvents {
                 HomeBoundConfig.GUIDANCE_DISABLED_WORLDS.get(), worldKey);
     }
 
-    /** FR-12: follows config changes while playing; tells the player when guidance is turned off. */
+    // follows config changes while playing; tells the player when guidance is turned off
     private void checkGuidanceSetting() {
         boolean allowed = guidanceAllowedByConfig();
         if (allowed == session.guidanceAllowed() && ticksSinceLogin != SETTLE_TICKS) {
@@ -287,7 +287,7 @@ public final class ClientEvents {
         }
     }
 
-    /** Fires on respawn and on dimension change; either way the trail gets a gap. */
+    // fires on respawn and on dimension change; either way the trail gets a gap
     @SubscribeEvent
     public void onPlayerClone(ClientPlayerNetworkEvent.Clone event) {
         if (session == null) {
@@ -301,18 +301,16 @@ public final class ClientEvents {
         }
     }
 
-    /**
-     * After login, respawn or a dimension change the client briefly holds the player at a
-     * placeholder position until the server sends the real one. Nothing is tracked or checked
-     * until the player has actually been placed.
-     */
+    // after login, respawn or a dimension change the client briefly holds the player at a
+    // placeholder position until the server sends the real one. Nothing is tracked or checked
+    // until the player has actually been placed.
     private boolean isSettled(Minecraft mc, LocalPlayer player) {
         return ticksSinceReset >= SETTLE_TICKS
                 && !(mc.screen instanceof ReceivingLevelScreen)
                 && !(player.getX() == 0.0 && player.getY() == 0.0 && player.getZ() == 0.0);
     }
 
-    /** FR-02. The spawn point defaults to 0, 0, 0 until the server sends it, so wait for a real one. */
+    // the spawn point defaults to 0, 0, 0 until the server sends it, so wait for a real one
     private void checkWorldOrigin(ClientLevel level) {
         var spawn = level.getLevelData();
         int x = spawn.getXSpawn();

@@ -22,7 +22,7 @@ public final class MapTiles {
     private final Map<String, Map<Long, Integer>> regionStamps = new HashMap<>();
     private boolean dirty;
 
-    /** One chunk: 256 columns indexed by {@code localZ * 16 + localX}. */
+    // one chunk: 256 columns indexed by localZ * 16 + localX
     public record Tile(byte[] colors, short[] heights) {
         public Tile {
             if (colors.length != 256 || heights.length != 256) {
@@ -48,7 +48,7 @@ public final class MapTiles {
         return Collections.unmodifiableSet(tiles.keySet());
     }
 
-    /** Stores a painted chunk. Returns false (and changes nothing) if it looks exactly the same as before. */
+    // stores a painted chunk. Returns false (and changes nothing) if it looks exactly the same as before.
     public boolean put(String dim, long chunk, Tile tile) {
         Map<Long, Tile> byChunk = tiles.computeIfAbsent(dim, d -> new HashMap<>());
         Tile old = byChunk.get(chunk);
@@ -62,13 +62,13 @@ public final class MapTiles {
         return true;
     }
 
-    /** Changes every time a chunk inside the region is repainted; the screen re-uploads its texture then. */
+    // changes every time a chunk inside the region is repainted; the screen re-uploads its texture then
     public int stamp(String dim, long region) {
         Map<Long, Integer> stamps = regionStamps.get(dim);
         return stamps == null ? 0 : stamps.getOrDefault(region, 0);
     }
 
-    /** Ground height of a block column, or {@link #NO_HEIGHT} if that chunk was never painted. */
+    // ground height of a block column, or NO_HEIGHT() if that chunk was never painted
     public int height(String dim, int blockX, int blockZ) {
         Tile tile = get(dim, ChunkKey.pack(ChunkKey.ofBlock(blockX), ChunkKey.ofBlock(blockZ)));
         return tile == null ? NO_HEIGHT : tile.heights()[Math.floorMod(blockZ, 16) * 16 + Math.floorMod(blockX, 16)];

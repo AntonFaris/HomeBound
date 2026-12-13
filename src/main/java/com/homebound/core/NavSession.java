@@ -28,25 +28,25 @@ import java.util.function.IntSupplier;
 /**
  * The navigation state of the world / server the player is currently in, plus every
  * operation that changes pins. Pure Java: the platform layer feeds it events and
- * {@code onPinsChanged} persists the data (FR-11: every pin change is saved immediately).
+ * {@code onPinsChanged} persists the data (every pin change is saved immediately).
  */
 public final class NavSession {
     public static final String OVERWORLD = "minecraft:overworld";
     public static final String WORLD_ORIGIN_NAME = "World Origin";
     public static final String HOME_RESPAWN_NAME = "Home / Respawn";
-    /** Respawning further than this from the Home pin means the bed / anchor no longer works. */
+    // respawning further than this from the Home pin means the bed / anchor no longer works
     public static final double HOME_RESPAWN_RADIUS = 16.0;
-    /** FR-08: within this many blocks (horizontal) of the destination the route ends as "arrived". */
+    // within this many blocks (horizontal) of the destination the route ends as "arrived"
     public static final double ARRIVAL_RADIUS = 3.0;
-    /** FR-08: arriving also needs the player within this many blocks above or below the pin (caves, towers). */
+    // arriving also needs the player within this many blocks above or below the pin (caves, towers)
     public static final double ARRIVAL_HEIGHT = 4.0;
-    /** FR-08: further than this from the route, a new route is planned from where the player is. */
+    // further than this from the route, a new route is planned from where the player is
     public static final double OFF_ROUTE_DISTANCE = 10.0;
 
-    /** What one {@link #updateRoute} call did. NEXT_LEG = went through the portal, now routing to the pin. */
+    // what one updateRoute() call did. NEXT_LEG = went through the portal, now routing to the pin.
     public enum RouteUpdate { NONE, REROUTED, ARRIVED, NEXT_LEG }
 
-    /** At most this many portal trips are remembered; the oldest is forgotten first. */
+    // at most this many portal trips are remembered; the oldest is forgotten first
     public static final int MAX_PORTALS = 64;
 
     private final NavData data;
@@ -81,12 +81,12 @@ public final class NavSession {
         return Collections.unmodifiableList(data.pins());
     }
 
-    /** Pins in one dimension, in saved order (World Origin and Home / Respawn come first). */
+    // pins in one dimension, in saved order (World Origin and Home / Respawn come first)
     public List<Pin> pinsIn(String dimension) {
         return data.pins().stream().filter(p -> p.dimension().equals(dimension)).toList();
     }
 
-    /** Pins in one dimension whose name contains {@code query} (case-insensitive). Blank matches all. */
+    // pins in one dimension whose name contains query (case-insensitive). Blank matches all.
     public List<Pin> searchPins(String dimension, String query) {
         String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         return data.pins().stream()
@@ -95,12 +95,12 @@ public final class NavSession {
                 .toList();
     }
 
-    /** The color a new custom pin starts with: cycles through the swatches. */
+    // the color a new custom pin starts with: cycles through the swatches
     public int suggestedColor() {
         return PinColors.SWATCHES.get((data.nextPinNumber() - 1) % PinColors.SWATCHES.size());
     }
 
-    /** The name a new custom pin gets if the player leaves it blank. */
+    // the name a new custom pin gets if the player leaves it blank
     public String suggestedName() {
         return "Saved Pin " + data.nextPinNumber();
     }
@@ -113,9 +113,9 @@ public final class NavSession {
         return data.pins().stream().filter(p -> p.id().equals(id)).findFirst();
     }
 
-    // routes (FR-04, FR-05, FR-08, FR-10)
+    // routes
 
-    /** Where routes read the ground around the player (null = straight legs only). */
+    // where routes read the ground around the player (null = straight legs only)
     public void setTerrainSource(TerrainSource source) {
         this.terrainSource = source;
     }
@@ -152,10 +152,8 @@ public final class NavSession {
         return TerrainRefiner.refine(route, grid);
     }
 
-    /**
-     * The portal (oriented from {@code dimension} to {@code pinDimension}) that minimises the distance to it
-     * plus the distance from where it comes out to the pin. One hop only: Nether to End has no direct portal.
-     */
+    // the portal (oriented from dimension to pinDimension) that minimises the distance to it
+    // plus the distance from where it comes out to the pin. One hop only: Nether to End has no direct portal.
     Optional<PortalLink> bestPortal(String dimension, Point start, String pinDimension, Point pin) {
         PortalLink best = null;
         double bestCost = Double.POSITIVE_INFINITY;
@@ -193,7 +191,7 @@ public final class NavSession {
         return true;
     }
 
-    /** Portal positions in one dimension (either end of a trip), for the map. */
+    // portal positions in one dimension (either end of a trip), for the map
     public List<Point> portalsIn(String dimension) {
         List<Point> out = new ArrayList<>();
         for (PortalLink link : data.portals()) {
@@ -207,7 +205,7 @@ public final class NavSession {
         return out;
     }
 
-    /** Pins in other dimensions whose name contains {@code query}, grouped by dimension (for the pin list). */
+    // pins in other dimensions whose name contains query, grouped by dimension (for the pin list)
     public List<Pin> searchPinsElsewhere(String dimension, String query) {
         String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         return data.pins().stream()
@@ -219,7 +217,7 @@ public final class NavSession {
 
     /**
      * Makes {@code route} the active route, replacing any previous one, and saves its destination so the
-     * route comes back after rejoining. Returns null (and starts nothing) while guidance is turned off (FR-12).
+     * route comes back after rejoining. Returns null (and starts nothing) while guidance is turned off.
      */
     public RouteFollower startRoute(Route route) {
         if (!guidanceAllowed) {
@@ -257,7 +255,7 @@ public final class NavSession {
     }
 
     /**
-     * Called every tick with the player's position (FR-05, FR-08). Refreshes the HUD guidance, ends the
+     * Called every tick with the player's position. Refreshes the HUD guidance, ends the
      * route when the player is within {@link #ARRIVAL_RADIUS} of the destination, and plans a new route
      * from the player's position when they are more than {@link #OFF_ROUTE_DISTANCE} off the route.
      * Does nothing outside the route's dimension.
@@ -301,18 +299,18 @@ public final class NavSession {
         return RouteUpdate.NONE;
     }
 
-    /** FR-12: whether routes and the HUD are allowed in this world (from the player's config). */
+    // whether routes and the HUD are allowed in this world (from the player's config)
     public boolean guidanceAllowed() {
         return guidanceAllowed;
     }
 
-    /** FR-12: turning guidance off also ends the active route. Returns true if a route was ended. */
+    // turning guidance off also ends the active route. Returns true if a route was ended.
     public boolean setGuidanceAllowed(boolean allowed) {
         guidanceAllowed = allowed;
         return !allowed && cancelRoute();
     }
 
-    /** FR-10: stops guidance. Returns true if a route was active. */
+    // stops guidance. Returns true if a route was active.
     public boolean cancelRoute() {
         boolean wasActive = activeRoute != null;
         activeRoute = null;
@@ -320,7 +318,7 @@ public final class NavSession {
         return wasActive;
     }
 
-    /** Saves (immediately, like a pin change) which pin the route goes to; null = no route. */
+    // saves (immediately, like a pin change) which pin the route goes to; null = no route
     private void rememberDestination(String pinId) {
         if (!Objects.equals(data.activeRoutePinId(), pinId)) {
             data.setActiveRoutePinId(pinId);
@@ -328,12 +326,12 @@ public final class NavSession {
         }
     }
 
-    /** The active route, or null when not navigating. */
+    // the active route, or null when not navigating
     public RouteFollower activeRoute() {
         return activeRoute;
     }
 
-    /** FR-02: creates the permanent World Origin pin the first time; never moves it afterwards. */
+    // creates the permanent World Origin pin the first time; never moves it afterwards
     public boolean ensureWorldOrigin(int x, int y, int z) {
         if (find(PinType.WORLD_ORIGIN).isPresent()) {
             return false;
@@ -343,7 +341,7 @@ public final class NavSession {
         return true;
     }
 
-    /** FR-02: creates or moves the Home / Respawn pin to a newly set bed or anchor. */
+    // creates or moves the Home / Respawn pin to a newly set bed or anchor
     public Pin upsertHome(String dimension, int x, int y, int z) {
         Optional<Pin> existing = find(PinType.HOME_RESPAWN);
         Pin home;
@@ -384,7 +382,7 @@ public final class NavSession {
         return true;
     }
 
-    /** FR-03: adds a custom pin; a blank name becomes "Saved Pin N". */
+    // adds a custom pin; a blank name becomes "Saved Pin N"
     public Pin addCustomPin(String name, String dimension, int x, int y, int z, int color) {
         String finalName = name == null || name.isBlank() ? suggestedName() : name.strip();
         data.setNextPinNumber(data.nextPinNumber() + 1);
@@ -394,7 +392,7 @@ public final class NavSession {
         return pin;
     }
 
-    /** FR-09: renames a custom pin. Returns false for locked or unknown pins, or a blank name. */
+    // renames a custom pin. Returns false for locked or unknown pins, or a blank name.
     public boolean renamePin(String id, String newName) {
         if (newName == null || newName.isBlank()) {
             return false;
@@ -407,7 +405,7 @@ public final class NavSession {
         return pin.isPresent();
     }
 
-    /** FR-09: recolors any pin (locked pins may be recolored, just not renamed or deleted). */
+    // recolors any pin (locked pins may be recolored, just not renamed or deleted)
     public boolean recolorPin(String id, int color) {
         Optional<Pin> pin = findById(id);
         pin.ifPresent(p -> {
@@ -417,7 +415,7 @@ public final class NavSession {
         return pin.isPresent();
     }
 
-    /** FR-09: deletes a custom pin. World Origin and Home / Respawn can't be deleted. */
+    // deletes a custom pin. World Origin and Home / Respawn can't be deleted.
     public boolean removePin(String id) {
         boolean removed = data.pins().removeIf(p -> p.id().equals(id) && !p.type().isLocked());
         if (removed) {

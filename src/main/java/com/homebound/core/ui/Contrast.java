@@ -1,20 +1,20 @@
 package com.homebound.core.ui;
 
-/** WCAG 2 contrast math for ARGB colors (NFR-07: text and markers need at least 4.5:1). */
+// WCAG 2 contrast math for ARGB colors (text and markers need at least 4.5:1)
 public final class Contrast {
     public static final double MINIMUM = 4.5;
 
     private Contrast() {
     }
 
-    /** Contrast ratio between two opaque colors (alpha ignored), from 1 (same) to 21 (black on white). */
+    // contrast ratio between two opaque colors (alpha ignored), from 1 (same) to 21 (black on white)
     public static double ratio(int a, int b) {
         double la = luminance(a);
         double lb = luminance(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
-    /** The color seen when {@code top} (with its alpha) is drawn over the opaque {@code bottom}. */
+    // the color seen when top (with its alpha) is drawn over the opaque bottom
     public static int over(int top, int bottom) {
         double alpha = (top >>> 24) / 255.0;
         int r = mix(top >> 16, bottom >> 16, alpha);
@@ -23,7 +23,7 @@ public final class Contrast {
         return 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /** WCAG relative luminance, 0 (black) to 1 (white). */
+    // WCAG relative luminance, 0 (black) to 1 (white)
     public static double luminance(int argb) {
         return 0.2126 * channel(argb >> 16) + 0.7152 * channel(argb >> 8) + 0.0722 * channel(argb);
     }

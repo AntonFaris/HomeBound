@@ -19,9 +19,9 @@ import net.minecraft.world.level.material.FluidState;
  * unloaded columns stay unknown. Runs only when a route is planned (Route, reroute, resume, next leg).
  */
 final class TerrainScanner implements TerrainSource {
-    /** Blocks around the center that are read (a 129 × 129 square). */
+    // blocks around the center that are read (a 129 × 129 square)
     static final int RADIUS = 64;
-    /** How far below the top block to look through leaves and plants for the real ground. */
+    // how far below the top block to look through leaves and plants for the real ground
     private static final int MAX_SCAN_DOWN = 48;
 
     @Override
@@ -69,7 +69,7 @@ final class TerrainScanner implements TerrainSource {
         }
     }
 
-    /** Blocks that hurt or trap the player. */
+    // blocks that hurt or trap the player
     private static boolean isHazard(BlockState state) {
         return state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.CACTUS)
                 || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.POWDER_SNOW)

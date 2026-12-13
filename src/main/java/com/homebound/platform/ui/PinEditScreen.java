@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * The pin dialog (WF-03) on a grey vanilla panel. Creates a custom pin (FR-03) or edits / deletes one (FR-09).
+ * The pin dialog on a grey vanilla panel. Creates a custom pin or edits / deletes one.
  * Colors are picked from banner items in inventory slots. World Origin and Home / Respawn can be recolored
  * but not renamed or deleted.
  */
@@ -110,7 +110,7 @@ public final class PinEditScreen extends Screen {
             return;
         }
         if (locked()) {
-            // World Origin and Home / Respawn can't be deleted, so there's no Delete button at all (FR-09)
+            // World Origin and Home / Respawn can't be deleted, so there's no Delete button at all
             addRenderableWidget(Button.builder(Component.translatable("screen.homebound.save"), b -> save())
                     .bounds(left + BOX_W / 2 - bw - 2, buttonsY, bw, 20).build());
             addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
@@ -215,7 +215,7 @@ public final class PinEditScreen extends Screen {
         onClose();
     }
 
-    /** "minecraft:the_nether" -> "The Nether". */
+    // "minecraft:the_nether" -> "The Nether"
     static String dimensionName(String id) {
         String path = id.substring(id.indexOf(':') + 1);
         StringBuilder out = new StringBuilder();

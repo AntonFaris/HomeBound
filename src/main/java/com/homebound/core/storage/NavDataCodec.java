@@ -103,16 +103,14 @@ public final class NavDataCodec {
         return compactNumberLists(GSON.toJson(root));
     }
 
-    /** Pretty printing puts every number on its own line; put short number lists like [x, y, z, 1] on one line. */
+    // pretty printing puts every number on its own line; put short number lists like [x, y, z, 1] on one line
     private static String compactNumberLists(String json) {
         return NUMBER_LIST.matcher(json).replaceAll(m ->
                 "[" + LIST_SEPARATOR.matcher(m.group(1)).replaceAll(", ") + "]");
     }
 
-    /**
-     * A pretty-printed list of integers. It must start with a line break, which a pin name can never
-     * contain (it would be escaped), so text like "Base [1,2]" inside a name is never touched.
-     */
+    // A pretty-printed list of integers. It must start with a line break, which a pin name can never
+    // contain (it would be escaped), so text like "Base [1,2]" inside a name is never touched.
     private static final Pattern NUMBER_LIST = Pattern.compile("\\[[ \\t]*\\R\\s*(-?\\d+(?:\\s*,\\s*-?\\d+)*)\\s*]");
     private static final Pattern LIST_SEPARATOR = Pattern.compile("\\s*,\\s*");
 

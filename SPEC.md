@@ -19,7 +19,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | Reroute / arrival (Phase 4) | Off route = more than 10 blocks (horizontal) from the route; a new route is planned from the player on that tick with a toast. Arrival = within 3 blocks (horizontal) **and** 4 blocks up/down of the pin; route ends with a toast. The "Off route" toast shows at most every 5 s (rerouting itself is never delayed). Within 16 blocks of a pin more than 4 blocks above/below, the HUD says "Pin is N blocks below/above you" |
 | Contrast (Phase 4) | WCAG 4.5:1 for text; a marker passes if its edge or body reaches 4.5:1 on each background. Checked by a unit test over the real `Palette` |
 | Host toggle FR-12 (Phase 4) | Client config file (`guidance.enabled` + `guidance.disabledWorlds`: world folder names / server addresses), no server mod. When off: Route greyed out with a note on the map card, no HUD, a toast after joining |
-| Map look | Vanilla map style: explored ground is painted block by block with the map item's own colors and shading on map parchment; vanilla map markers for the player and pins (banner in the pin's dye color, red pointer for World Origin, house for Home). Pin list, dialog and route card use the grey vanilla panel and item icons; the HUD is a vanilla tooltip box; toasts look like advancement toasts |
+| Map look | Vanilla map style: explored ground is painted block by block with the map item's own colors and shading on map parchment; vanilla map markers for the player and pins (banner in the pin's dye color, red pointer for World Origin, house for Home). Pin list, dialog and route card use the grey vanilla panel and item icons; toasts look like advancement toasts. The route is a navigation app style blue line with a navy edge (map and world), and the HUD is a green directions banner |
 | Unscoped WF-02 controls | Included: zoom +/-, drag to pan, recenter, pin list with search |
 | Breadcrumb cap | 2000 per dimension (configurable). When full, the oldest half is simplified to its corners first (4-block tolerance); only if that isn't enough is the oldest dropped |
 | In-world pin markers | Beam in the pin's color + facing label "Name · N blocks" for pins within 128 blocks (configurable); both show through blocks. Hidden while directions are off |
@@ -51,7 +51,7 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
 | NFR-04 | Should | Map opens on demand 100% of the time | Done |
 | NFR-05 | Must | Open map → pick pin → start route in ≤ 3 clicks / 10 s | Done: M, then click pin (1) → Route (2) → Start (3) |
 | NFR-06 | Could | ≤ 2 files to change per Minecraft version update | Partly: Minecraft code isolated in `platform/` |
-| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Done (Phase 4): `PaletteContrastTest`; trail, route, footer, HUD and dialog colors adjusted to pass. The in-world route line can't be measured (terrain varies) but has a dark edge + bright body and a faint see-through copy |
+| NFR-07 | Could | Text and markers ≥ 4.5:1 contrast | Done (Phase 4): `PaletteContrastTest`; trail, route, footer, HUD and dialog colors adjusted to pass. The in-world route line is checked over pure white and black (navy edge + blue body) and has a faint see-through copy |
 | NFR-08 | Should | ≥ 100 pins, large maps, routing < 1 s | Done (Phase 4): `ScaleTest` with 200 pins, 2000 breadcrumbs, 40,000 explored chunks; slowest route well under 1 s; the map only draws visible chunks |
 
 ## Phases
@@ -64,6 +64,9 @@ For survival, hardcore and peaceful players, and safe for multiplayer hosts (no 
    vanilla map colors, parchment and markers; panels, toasts and HUD from vanilla textures; route line put on
    the real ground (it used to float or sink); pins dropped on the map get the ground height instead of the
    treetops; beacon beams over pins; locked pins show no Delete button.
+6. **Route line and directions banner** — done and tested in game: the route is one smooth blue line with
+   rounded corners and ramps instead of stair steps, on the map and in the world; the HUD is a green
+   directions banner with a big turn arrow.
 
 ## Data file: `nav_data.json` (schema version 1)
 Location: `saves/<world>/homebound/nav_data.json` (singleplayer / LAN host) or

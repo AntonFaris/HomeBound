@@ -34,7 +34,7 @@ public final class MapTextures {
         }
     }
 
-    /** The texture for a region, (re)drawn from the tiles if they changed. Render thread only. */
+    // the texture for a region, (re)drawn from the tiles if they changed. Render thread only.
     public ResourceLocation get(MapTiles tiles, String dim, long region) {
         String key = dim + "|" + region;
         Region r = regions.get(key);

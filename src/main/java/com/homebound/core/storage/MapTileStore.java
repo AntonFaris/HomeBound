@@ -51,7 +51,7 @@ public final class MapTileStore implements AutoCloseable {
         return file;
     }
 
-    /** Never throws: a broken file falls back to the backup, then to an empty map. */
+    // never throws: a broken file falls back to the backup, then to an empty map
     public MapTiles load() {
         for (Path path : new Path[]{file, backupFile}) {
             if (!Files.exists(path)) {
@@ -66,7 +66,7 @@ public final class MapTileStore implements AutoCloseable {
         return new MapTiles();
     }
 
-    /** Copies the tiles now (call on the game thread) and compresses + writes them in the background. */
+    // copies the tiles now (call on the game thread) and compresses + writes them in the background
     public void saveAsync(MapTiles tiles) {
         byte[] raw = encode(tiles);
         tiles.markSaved();

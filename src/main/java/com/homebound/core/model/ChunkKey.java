@@ -1,6 +1,6 @@
 package com.homebound.core.model;
 
-/** Packs a chunk's (x, z) into one long so explored chunks can live in a plain {@code Set<Long>}. */
+// packs a chunk's (x, z) into one long so explored chunks can live in a plain Set<Long>
 public final class ChunkKey {
     private ChunkKey() {
     }
@@ -17,7 +17,7 @@ public final class ChunkKey {
         return (int) key;
     }
 
-    /** The chunk coordinate containing a block coordinate (works for negatives too). */
+    // the chunk coordinate containing a block coordinate (works for negatives too)
     public static int ofBlock(double blockCoord) {
         return Math.floorDiv((int) Math.floor(blockCoord), 16);
     }

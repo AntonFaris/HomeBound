@@ -28,7 +28,7 @@ public final class Ground {
         return underground ? near(level, x, z, refY) : surface(level, x, z);
     }
 
-    /** Is this player below the open sky (caves, the Nether, the End's islands count as open)? */
+    // is this player below the open sky (caves, the Nether, the End's islands count as open)?
     public static boolean isUnderground(Level level, double x, double y, double z) {
         if (level.dimensionType().hasCeiling()) {
             return true;
@@ -38,7 +38,7 @@ public final class Ground {
         return level.hasChunk(bx >> 4, bz >> 4) && y < surface(level, bx, bz) - 4;
     }
 
-    /** Top of the ground under the sky, looking through trees, grass and flowers. Water counts as ground. */
+    // top of the ground under the sky, looking through trees, grass and flowers. Water counts as ground.
     public static int surface(Level level, int x, int z) {
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         int bottom = Math.max(level.getMinBuildHeight(), top - MAX_DOWN);
@@ -57,7 +57,7 @@ public final class Ground {
         return top;
     }
 
-    /** The floor closest to {@code refY} (a block to stand on with room above), or {@code refY} if there's none. */
+    // the floor closest to refY (a block to stand on with room above), or refY if there's none
     public static int near(Level level, int x, int z, int refY) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int d = 0; d <= 12; d++) {

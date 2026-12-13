@@ -1,4 +1,4 @@
-# Tests — Spec (75 tests, all must pass)
+# Tests — Spec (85 tests, all must pass)
 
 | Class | Tests | Covers |
 |---|---|---|
@@ -8,6 +8,7 @@
 | `tracking.TrailCompactorTest` | 2 | Straight stretches shrink to their ends and corners stay; segment starts/ends, height changes and the last old point are kept |
 | `map.MapTilesTest` | 6 | Repainting a chunk only counts when it changed; 8 x 8 regions with negative coordinates; ground height lookup; `map.dat` round trip; a broken map file falls back to `.bak`, then to blank; swatches are dyes and old colors snap to the nearest dye |
 | `route.FollowingTheRouteTest` | 3 | Walks routes tick by tick with sideways wobble: a winding trail and a trail that doubles back never reroute and end in arrival; turning round for a few blocks doesn't reroute |
+| `route.SmoothingTest` | 3 | Corner cutting keeps both ends, never swings outside a corner, stays within 2.5 blocks of the original line and removes the sharp corner; two-point and straight routes are left alone |
 | `ui.PaletteContrastTest` | 3 | WCAG math; every text color ≥ 4.5:1 on every surface it is drawn on; markers (trail, map route, portals, world route band) ≥ 4.5:1 via edge or body |
 | `route.TrailRouterTest` | 7 | No trail → straight line; follows an L-shaped trail and simplifies it; goes straight when the trail is a huge detour; crossing trails join; trails at different heights don't; 2000-breadcrumb trail plans in < 1 s; simplification keeps ends and corners |
 | `route.TerrainRefinerTest` | 6 | Goes around a lava wall; takes a ramp instead of a 10-block cliff; walkable legs, unknown ground and no grid leave the route untouched; only the part of a long leg inside the grid changes; no way around → unchanged; walks around a pond but swims a river |

@@ -7,25 +7,25 @@ import java.util.PriorityQueue;
 
 /**
  * makes the part of a route near the player follow the real ground. Every leg (or the part of a
- * leg) inside the {@link TerrainGrid} that can't be walked in a straight line — lava, cactus, a cliff more
- * than 1 block up or 3 down, open water — is replaced by a grid A* path around the obstacle, then smoothed
+ * leg) inside the {@link TerrainGrid} that can't be walked in a straight line (lava, cactus, a cliff more
+ * than 1 block up or 3 down, open water) is replaced by a grid A* path around the obstacle, then smoothed
  * back into a few straight lines. Legs outside the grid, and legs with no way around, stay as they were.
  */
 public final class TerrainRefiner {
-    /** Highest step up the player can walk (jump) and lowest drop they should take. */
+    // highest step up the player can walk (jump) and lowest drop they should take
     static final int MAX_UP = 1;
     static final int MAX_DOWN = 3;
-    /** Swimming counts as this many times the distance. */
+    // swimming counts as this many times the distance
     static final double WATER_COST = 3.0;
     static final double CLIMB_COST = 0.5;
-    /** Cells this close to the grid edge aren't used, so paths don't hug the unknown edge. */
+    // cells this close to the grid edge aren't used, so paths don't hug the unknown edge
     private static final int EDGE = 2;
     private static final int MAX_EXPANSIONS = 40_000;
 
     private TerrainRefiner() {
     }
 
-    /** The route with its legs inside {@code grid} fitted to the terrain; the same route if nothing changed. */
+    // the route with its legs inside grid fitted to the terrain; the same route if nothing changed
     public static Route refine(Route route, TerrainGrid grid) {
         if (grid == null) {
             return route;
@@ -49,7 +49,7 @@ public final class TerrainRefiner {
         return new Route(route.pinId(), route.dimension(), out, Route.lengthOf(out), route.usesTrail(), route.viaPortal());
     }
 
-    /** Points from a to b (inclusive) that go around obstacles, or null to keep the straight leg. */
+    // points from a to b (inclusive) that go around obstacles, or null to keep the straight leg
     private static List<Point> refineLeg(Point a, Point b, TerrainGrid grid) {
         double[] clip = clip(a, b, grid);
         if (clip == null) {
@@ -145,7 +145,7 @@ public final class TerrainRefiner {
         return path;
     }
 
-    /** Keeps only the cells needed so that each straight piece between them is walkable. */
+    // keeps only the cells needed so that each straight piece between them is walkable
     private static List<int[]> smooth(TerrainGrid grid, List<int[]> path) {
         int[] waterBefore = new int[path.size() + 1];
         for (int i = 0; i < path.size(); i++) {
@@ -174,7 +174,7 @@ public final class TerrainRefiner {
 
     // ---- walkability -------------------------------------------------------------------------
 
-    /** Can the player walk straight from cell (ax, az) to (bx, bz)? */
+    // can the player walk straight from cell (ax, az) to (bx, bz)?
     static boolean lineWalkable(TerrainGrid grid, int ax, int az, int bx, int bz, boolean allowWater) {
         double len = Math.hypot(bx - ax, bz - az);
         int steps = Math.max(1, (int) Math.ceil(len * 4));
@@ -197,7 +197,7 @@ public final class TerrainRefiner {
         return true;
     }
 
-    /** One step between neighbouring columns. The destination may be blocked if it's the route's end point. */
+    // one step between neighbouring columns. The destination may be blocked if it's the route's end point.
     private static boolean canStep(TerrainGrid grid, int fx, int fz, int tx, int tz, boolean allowWater, boolean isEnd) {
         byte kind = grid.kind(tx, tz);
         if (!isEnd && (kind == TerrainGrid.BLOCKED || (!allowWater && kind == TerrainGrid.WATER))) {
@@ -207,7 +207,7 @@ public final class TerrainRefiner {
         return climb <= MAX_UP && climb >= -MAX_DOWN;
     }
 
-    /** Height change from one column to the next; 0 if either is unknown. */
+    // height change from one column to the next; 0 if either is unknown
     private static int climb(TerrainGrid grid, int fx, int fz, int tx, int tz) {
         if (grid.kind(fx, fz) == TerrainGrid.UNKNOWN || grid.kind(tx, tz) == TerrainGrid.UNKNOWN) {
             return 0;
@@ -217,7 +217,7 @@ public final class TerrainRefiner {
 
     // ---- geometry ----------------------------------------------------------------------------
 
-    /** The [t0, t1] part of a-b inside the usable grid area, or null if the leg doesn't cross it. */
+    // the [t0, t1] part of a-b inside the usable grid area, or null if the leg doesn't cross it
     private static double[] clip(Point a, Point b, TerrainGrid grid) {
         double minX = grid.minX() + EDGE;
         double minZ = grid.minZ() + EDGE;
@@ -259,7 +259,7 @@ public final class TerrainRefiner {
         return new Point(a.x() + t * (b.x() - a.x()), a.y() + t * (b.y() - a.y()), a.z() + t * (b.z() - a.z()));
     }
 
-    /** Drops points closer than 0.75 blocks to the previous one; the first and last points always stay. */
+    // drops points closer than 0.75 blocks to the previous one; the first and last points always stay
     private static List<Point> dedupe(List<Point> pts) {
         List<Point> out = new ArrayList<>();
         for (int i = 0; i < pts.size(); i++) {

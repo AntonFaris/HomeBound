@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * FR-12: decides whether route guidance is allowed in the current world, from the player's client config:
+ * decides whether route guidance is allowed in the current world, from the player's client config:
  * a global switch plus a list of worlds / servers where guidance is turned off.
  */
 public final class GuidancePolicy {

@@ -48,3 +48,8 @@ no BLOCKED or WATER column, no step more than `MAX_UP` 1 up or `MAX_DOWN` 3 down
   (water allowed only where the A* path itself swims).
 - Legs that already walk straight, have no known terrain, or have no way around stay unchanged; if nothing
   changed the same `Route` object is returned. Heights come from the grid (unknown → the leg's average).
+
+## `Smoothing`
+`chaikin(points, passes)`: Chaikin corner cutting for drawing only (the in-world line). Each pass swaps every
+inner corner for points at 1/4 and 3/4 of its two segments; the first and last points never move; routes with
+two points or fewer come back unchanged. Guidance and rerouting keep using the route's own points.

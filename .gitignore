@@ -26,3 +26,6 @@ forge*changelog.txt
 
 # Minecraft logs written when the game runs from the project root
 logs
+
+# Claude Code notes
+CLAUDE.md

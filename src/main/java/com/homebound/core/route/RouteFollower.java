@@ -3,15 +3,15 @@ package com.homebound.core.route;
 import java.util.List;
 
 /**
- * Tracks the player's progress along an active {@link Route} and works out the HUD guidance (FR-05).
+ * Tracks the player's progress along an active {@link Route} and works out the HUD guidance.
  * Progress only moves forward, so walking back over an earlier part of the route doesn't confuse it.
  */
 public final class RouteFollower {
-    /** The HUD arrow points at the spot this far ahead along the route. */
+    // The HUD arrow points at the spot this far ahead along the route
     public static final double LOOK_AHEAD = 8.0;
-    /** A change of direction smaller than this (degrees) is not announced as a turn. */
+    // A change of direction smaller than this (degrees) is not announced as a turn
     public static final double TURN_THRESHOLD_DEGREES = 35.0;
-    /** How many segments ahead to search for the player's position each update. */
+    // how many segments ahead to search for the player's position each update
     private static final int SEARCH_WINDOW = 12;
 
     private final Route route;
@@ -26,7 +26,7 @@ public final class RouteFollower {
         return route;
     }
 
-    /** The guidance from the last {@link #update}, or null before the first one. */
+    // the guidance from the last update(), or null before the first one
     public Guidance latest() {
         return latest;
     }
@@ -84,7 +84,7 @@ public final class RouteFollower {
         return latest;
     }
 
-    /** The point {@code distance} blocks ahead of (onX, onZ) along the route, or the end. */
+    // the point distance blocks ahead of (onX, onZ) along the route, or the end
     private Point pointAhead(double onX, double onZ, double distance) {
         List<Point> pts = route.points();
         double left = distance;
@@ -104,7 +104,7 @@ public final class RouteFollower {
         return route.end();
     }
 
-    /** Where along a-b (0..1) the player's position projects. */
+    // where along a-b (0..1) the player's position projects
     private static double projection(double px, double pz, Point a, Point b) {
         double abx = b.x() - a.x();
         double abz = b.z() - a.z();
@@ -115,10 +115,8 @@ public final class RouteFollower {
         return Math.max(0, Math.min(1, ((px - a.x()) * abx + (pz - a.z()) * abz) / lenSq));
     }
 
-    /**
-     * Signed change of direction at {@code at}, in degrees. Positive = right turn, negative = left
-     * (Minecraft's x is east and z is south, so heading east then south is a right turn).
-     */
+    // signed change of direction at at, in degrees. Positive = right turn, negative = left
+    // (Minecraft's x is east and z is south, so heading east then south is a right turn).
     static double turnAngle(Point before, Point at, Point after) {
         double ax = at.x() - before.x();
         double az = at.z() - before.z();

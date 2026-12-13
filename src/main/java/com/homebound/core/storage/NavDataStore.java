@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Loads and saves one nav_data.json (FR-11, NFR-03).
+ * Loads and saves one nav_data.json.
  * <ul>
  *   <li>Writes go to a temp file that is atomically moved into place, and the previous
  *       version is kept as {@code .bak}, so a crash mid-write never loses data.</li>
@@ -50,7 +50,7 @@ public final class NavDataStore implements AutoCloseable {
         return file;
     }
 
-    /** Loads the data, falling back to the backup and then to empty data. Never throws. */
+    // loads the data, falling back to the backup and then to empty data. Never throws.
     public NavData load() {
         if (Files.exists(file)) {
             try {
@@ -78,7 +78,7 @@ public final class NavDataStore implements AutoCloseable {
         return new NavData();
     }
 
-    /** Snapshots the data now and writes it in the background. Call from the thread that owns {@code data}. */
+    // snapshots the data now and writes it in the background. Call from the thread that owns data.
     public void saveAsync(NavData data) {
         String json = NavDataCodec.toJson(data);
         try {
@@ -89,7 +89,7 @@ public final class NavDataStore implements AutoCloseable {
         }
     }
 
-    /** Writes the data and waits for it (and any earlier queued saves) to reach the disk. */
+    // writes the data and waits for it (and any earlier queued saves) to reach the disk
     public void saveSync(NavData data) {
         String json = NavDataCodec.toJson(data);
         try {
@@ -102,7 +102,7 @@ public final class NavDataStore implements AutoCloseable {
         }
     }
 
-    /** Waits for queued saves and stops the IO thread. */
+    // waits for queued saves and stops the IO thread
     @Override
     public void close() {
         io.shutdown();
@@ -115,10 +115,8 @@ public final class NavDataStore implements AutoCloseable {
         }
     }
 
-    /**
-     * Reads one file. If some entries had to be skipped, a copy of the original is kept as
-     * {@code .corrupt-<time>} so the skipped data can still be recovered by hand.
-     */
+    // reads one file. If some entries had to be skipped, a copy of the original is kept as
+    // .corrupt-<time> so the skipped data can still be recovered by hand.
     private NavData read(Path path) throws IOException {
         List<String> skipped = new ArrayList<>();
         NavData data = NavDataCodec.fromJson(Files.readString(path, StandardCharsets.UTF_8), skipped::add);

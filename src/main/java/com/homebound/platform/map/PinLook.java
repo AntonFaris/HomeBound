@@ -41,7 +41,7 @@ public final class PinLook {
         return new ItemStack(BannerBlock.byColor(dye(color)));
     }
 
-    /** RGB of the pin's dye, 0..1, for the beacon beam. */
+    // RGB of the pin's dye, 0..1, for the beacon beam
     public static float[] beamColor(Pin pin) {
         return dye(pin.color()).getTextureDiffuseColors();
     }
